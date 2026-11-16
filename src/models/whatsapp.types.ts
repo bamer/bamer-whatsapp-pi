@@ -18,6 +18,12 @@ export interface IncomingMessage {
     timestamp: number;
     /** True when the message was sent by our own account (phone or extension). */
     fromMe?: boolean;
+    /** Emoji of a reaction message (kept apart: the preview strips pictographs). */
+    reactionEmoji?: string;
+    /** Id of the message the reaction points to. */
+    reactionTargetId?: string;
+    /** Chat (remoteJid) of the message the reaction points to. */
+    reactionTargetSender?: string;
 }
 
 export interface MessageRequest {
@@ -64,6 +70,12 @@ export interface RecentConversationMessage {
     text: string;
     direction: MessageDirection;
     timestamp: number;
+    /** Emoji of a reaction message, kept apart from `text` (the preview strips pictographs). */
+    reactionEmoji?: string;
+    /** Id of the message the reaction points to. */
+    reactionTargetId?: string;
+    /** Chat (remoteJid) of the message the reaction points to. */
+    reactionTargetSender?: string;
 }
 
 export interface RecentConversationSummary {

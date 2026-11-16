@@ -15,6 +15,12 @@ export interface RecentsMessageInput {
     text: string;
     direction: MessageDirection;
     timestamp: number;
+    /** Emoji of a reaction message, kept apart from `text` (the preview strips pictographs). */
+    reactionEmoji?: string;
+    /** Id of the message the reaction points to. */
+    reactionTargetId?: string;
+    /** Chat (remoteJid) of the message the reaction points to. */
+    reactionTargetSender?: string;
 }
 
 export interface IncomingAttribution {
@@ -136,7 +142,7 @@ export class RecentsService {
             summaries.set(senderNumber, {
                 senderNumber,
                 senderName: previousNames.get(senderNumber),
-                lastMessagePreview: this.buildPreview(latestMessage.text),
+                lastMessagePreview: this.buildPreview(latestMessage.text, latestMessage.reactionEmoji),
                 lastMessageTime: latestMessage.timestamp,
                 lastMessageDirection: latestMessage.direction,
                 messageCount: messages.length,
@@ -169,10 +175,13 @@ export class RecentsService {
             .trim();
     }
 
-    private buildPreview(text: string): string {
+    private buildPreview(text: string, reactionEmoji?: string): string {
         const normalized = this.stripSpecialCharacters(text);
-        if (normalized.length <= 80) return normalized;
-        return `${normalized.slice(0, 77)}...`;
+        // Reactions lose their emoji when the text is stripped of pictographs:
+        // put it back in front so the preview shows what really happened.
+        const preview = reactionEmoji ? `${reactionEmoji} ${normalized}`.trim() : normalized;
+        if (preview.length <= 80) return preview;
+        return `${preview.slice(0, 77)}...`;
     }
 
     private async persistStore() {
@@ -213,6 +222,9 @@ export class RecentsService {
             direction: input.direction,
             timestamp: normalizedTimestamp
         };
+        if (input.reactionEmoji !== undefined) nextMessage.reactionEmoji = input.reactionEmoji;
+        if (input.reactionTargetId) nextMessage.reactionTargetId = input.reactionTargetId;
+        if (input.reactionTargetSender) nextMessage.reactionTargetSender = input.reactionTargetSender;
 
         const filtered = existing.filter(message => message.messageId !== nextMessage.messageId);
         filtered.push(nextMessage);
@@ -225,7 +237,7 @@ export class RecentsService {
         const summary: RecentConversationSummary = {
             senderNumber,
             senderName: input.senderName ?? existingConversation?.senderName,
-            lastMessagePreview: this.buildPreview(normalizedText),
+            lastMessagePreview: this.buildPreview(normalizedText, input.reactionEmoji),
             lastMessageTime: normalizedTimestamp,
             lastMessageDirection: input.direction,
             messageCount: this.store.messagesBySender[senderNumber].length,

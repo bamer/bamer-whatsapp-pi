@@ -355,6 +355,9 @@ export default function (pi: ExtensionAPI) {
 				text: message.text || "",
 				direction: attribution.direction,
 				timestamp: message.timestamp,
+				reactionEmoji: message.reactionEmoji,
+				reactionTargetId: message.reactionTargetId,
+				reactionTargetSender: message.reactionTargetSender,
 			});
 		});
 

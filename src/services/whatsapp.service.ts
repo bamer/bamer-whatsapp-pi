@@ -65,6 +65,14 @@ interface IncomingMessageContent {
     stickerMessage?: IncomingMessageWithContext;
     buttonsMessage?: IncomingMessageWithContext;
     templateMessage?: IncomingMessageWithContext;
+    reactionMessage?: {
+        text?: string;
+        key?: {
+            remoteJid?: string;
+            id?: string;
+            fromMe?: boolean;
+        };
+    };
 }
 
 interface IncomingMessageLike {
@@ -822,13 +830,20 @@ export class WhatsAppService {
     }
 
     private async recordIncomingMessage(message: IncomingMessageLike, remoteJid: string, text: string) {
+        // A reaction carries the emoji and the id of the message it points to.
+        // Both are kept apart from the text: the preview strips pictographs, so
+        // the emoji would otherwise be lost, and the target was never stored.
+        const reaction = message.message?.reactionMessage;
         void Promise.resolve(this.onIncomingMessageRecorded?.({
             id: message.key.id ?? remoteJid,
             remoteJid,
             pushName: message.pushName || undefined,
             text,
             timestamp: this.getIncomingTimestamp(message.messageTimestamp),
-            fromMe: message.key.fromMe === true
+            fromMe: message.key.fromMe === true,
+            reactionEmoji: reaction ? reaction.text : undefined,
+            reactionTargetId: reaction?.key?.id,
+            reactionTargetSender: reaction?.key?.remoteJid
         })).catch(error => {
             if (this.verboseMode) {
                 fileLog(t('service.whatsapp.failedRecordRecentMessage') + ' ' + error);

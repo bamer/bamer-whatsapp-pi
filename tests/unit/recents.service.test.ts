@@ -49,6 +49,47 @@ describe('RecentsService', () => {
         await expect(service.getRecentConversations()).resolves.toEqual([]);
     });
 
+    it('keeps the emoji and the target of a reaction message', async () => {
+        const service = new RecentsService(sessionManager as any);
+        await service.ensureInitialized();
+
+        await service.recordMessage({
+            messageId: 'REACT1',
+            senderNumber: '5511999998888@s.whatsapp.net',
+            senderName: 'Ana',
+            text: '🤭 Reacted to message',
+            direction: 'incoming',
+            timestamp: 1000,
+            reactionEmoji: '🤭',
+            reactionTargetId: 'MSG42',
+            reactionTargetSender: '5511999998888@s.whatsapp.net'
+        });
+
+        const persisted = JSON.parse(fsMocks.writeFile.mock.calls[0][1]);
+        expect(persisted.messagesBySender['+5511999998888'][0]).toEqual({
+            messageId: 'REACT1',
+            senderNumber: '+5511999998888',
+            text: 'Reacted to message',
+            direction: 'incoming',
+            timestamp: 1000000,
+            reactionEmoji: '🤭',
+            reactionTargetId: 'MSG42',
+            reactionTargetSender: '5511999998888@s.whatsapp.net'
+        });
+
+        // The preview keeps the emoji the text no longer carries.
+        expect(await service.getRecentConversations()).toEqual([
+            expect.objectContaining({
+                senderNumber: '+5511999998888',
+                lastMessagePreview: '🤭 Reacted to message'
+            })
+        ]);
+
+        const history = await service.getConversationHistory('5511999998888');
+        expect(history[0].reactionEmoji).toBe('🤭');
+        expect(history[0].reactionTargetId).toBe('MSG42');
+    });
+
     it('records normalized messages and conversation summaries', async () => {
         const service = new RecentsService(sessionManager as any);
         await service.ensureInitialized();

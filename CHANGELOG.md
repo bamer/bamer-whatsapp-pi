@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.3] - 2026-11-16
+
+### Added
+- **Reactions keep their emoji and their target**: a received reaction is now stored with its **emoji** (`reactionEmoji`), the **id of the message it points to** (`reactionTargetId`) and the **chat** it belongs to (`reactionTargetSender`). Before, the emoji was stripped by the preview sanitizer and the target was never stored, so the history only showed a bare "Reacted to message" and it was impossible to tell which message was reacted to.
+- **Reaction emoji in the conversation preview**: the recents list now shows "🤭 Reacted to message" instead of "Reacted to message". `get_wa_conversation_history` returns the new fields as well.
+
 ## [1.15.2] - 2026-11-16
 
 ### Fixed
