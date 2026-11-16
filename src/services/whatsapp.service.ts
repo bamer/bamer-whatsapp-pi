@@ -792,7 +792,14 @@ export class WhatsAppService {
         // Non-text kinds (location, media...) still deserve a useful preview in
         // the recents store: the resolver renders them with their details
         // (e.g. location coordinates + maps link).
-        return extractIncomingText(message as any)?.text ?? '';
+        const resolution = extractIncomingText(message as any);
+        if (resolution?.kind === 'unsupported') {
+            // Never swallow the payload: an unreadable message must stay
+            // diagnosable from the log (type name + raw content).
+            const raw = JSON.stringify(message ?? null).slice(0, 1500);
+            fileLog(`[DEBUG] Unsupported message content: type=${resolution.typeName} keys=${resolution.keys.join(',') || '-'} raw=${raw}`);
+        }
+        return resolution?.text ?? '';
     }
 
     private isPiGeneratedMessage(text: string): boolean {

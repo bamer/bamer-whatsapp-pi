@@ -182,4 +182,75 @@ describe('extractIncomingText', () => {
         const result = extractIncomingText({ reactionMessage: { text: '', key: {} } });
         expect(result.kind).toBe('reaction');
     });
+
+    it('resolves stickers instead of falling back to unsupported', () => {
+        const stickerMessage = { mimetype: 'image/webp', emoji: '🌸' };
+        const result = extractIncomingText({ stickerMessage });
+        expect(result.kind).toBe('sticker');
+        expect(result.text).toContain('Sticker');
+    });
+
+    it('unwraps view-once containers down to the real media', () => {
+        expect(extractIncomingText({
+            viewOnceMessageV2: { message: { imageMessage: { mimetype: 'image/jpeg' } } }
+        }).kind).toBe('image');
+        expect(extractIncomingText({
+            viewOnceMessageV2Extension: { message: { videoMessage: { mimetype: 'video/mp4' } } }
+        }).kind).toBe('video');
+    });
+
+    it('keeps the caption of a document sent with a caption', () => {
+        const result = extractIncomingText({
+            documentWithCaptionMessage: {
+                caption: 'the cover',
+                message: { documentMessage: { fileName: 'cover.pdf' } }
+            }
+        });
+        expect(result.kind).toBe('document');
+        expect(result.text).toBe('the cover');
+    });
+
+    it('unwraps group-mentioned messages', () => {
+        expect(extractIncomingText({
+            groupMentionedMessage: { message: { conversation: 'hello group' } }
+        })).toEqual({ kind: 'text', text: 'hello group' });
+    });
+
+    it('resolves polls with their name and option count', () => {
+        const result = extractIncomingText({
+            pollCreationMessage: { name: 'Dinner?', options: [{ name: 'Pizza' }, { name: 'Sushi' }] }
+        });
+        expect(result.kind).toBe('poll');
+        expect(result.text).toContain('Dinner?');
+        expect(result.text).toContain('2');
+
+        expect(extractIncomingText({ pollUpdateMessage: { pollCreationMessage: {} } }).kind).toBe('poll');
+    });
+
+    it('distinguishes voice and video calls', () => {
+        expect(extractIncomingText({ callLogMessage: { isVideo: false } }).kind).toBe('call');
+        expect(extractIncomingText({ callLogMessage: { isVideo: true } }).text).toContain('Video');
+    });
+
+    it('labels the remaining system-ish message types', () => {
+        expect(extractIncomingText({ keepInChatMessage: {} }).kind).toBe('system');
+        expect(extractIncomingText({ pinMessage: {} }).kind).toBe('system');
+        expect(extractIncomingText({ paymentNotificationMessage: {} }).kind).toBe('system');
+        expect(extractIncomingText({ placeholderMessage: {} }).kind).toBe('system');
+        expect(extractIncomingText({ messageStubType: 1 }).kind).toBe('system');
+    });
+
+    it('never reports an "unknown" message type', () => {
+        const empty = extractIncomingText({});
+        expect(empty.kind).toBe('unsupported');
+        expect(empty.text).not.toContain('unknown');
+        expect(empty.text).not.toContain('Unknown');
+        expect(empty.text).toContain('content unavailable');
+
+        const unknown = extractIncomingText({ someFutureMessageType: {} });
+        expect(unknown.kind).toBe('unsupported');
+        expect(unknown.text).toContain('someFutureMessageType');
+        expect(unknown.typeName).toBe('someFutureMessageType');
+        expect(unknown.keys).toEqual(['someFutureMessageType']);
+    });
 });

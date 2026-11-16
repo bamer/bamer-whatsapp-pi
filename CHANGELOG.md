@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.15.2] - 2026-11-16
+
+### Fixed
+- **No more "[Unsupported Message Type: unknown]"**: a message whose content could not be named now gets a precise label instead of a generic "unknown". The resolver unwraps every WhatsApp container (view-once v2 and extension, document-with-caption, group-mentioned, bot-feedback, business) and recognizes the message types that were missing: **stickers, polls** (creation and update), **voice/video calls**, kept-in-chat, pinned messages, payment notifications and requests, events, newsletters, placeholders, message stubs, interactive/template/buttons messages. A message with genuinely empty content is now labelled **"[Message received — content unavailable]"**.
+- **Unclassifiable messages stay diagnosable**: the detected type name, the content keys and the raw payload are written to `whatsapp-pi.log`, so the next occurrence can be fixed instead of guessed.
+
+### Added
+- **Caption of a document sent with a caption is kept**: `documentWithCaptionMessage.caption` was silently lost while unwrapping the container.
+
 ## [1.15.1] - 2026-11-12
 
 ### Fixed

@@ -17,11 +17,14 @@ export type IncomingResolution =
     | { kind: 'image'; text: string; imageMessage: any }
     | { kind: 'video'; text: string; videoMessage: any }
     | { kind: 'document'; text: string; documentMessage: any }
+    | { kind: 'sticker'; text: string; stickerMessage: any }
     | { kind: 'contact'; text: string }
+    | { kind: 'poll'; text: string }
+    | { kind: 'call'; text: string }
     | { kind: 'location'; text: string; location: IncomingLocation }
     | { kind: 'system'; text: string }
     | { kind: 'reaction'; text: string; reactionMessage: any }
-    | { kind: 'unsupported'; text: string };
+    | { kind: 'unsupported'; text: string; typeName: string; keys: string[] };
 
 const protocolTypes: Record<number, keyof typeof protocolLabels> = {
     0: 'messageDeleted',
@@ -61,11 +64,92 @@ const protocolLabels = {
     mediaNotification: t('incoming.protocol.mediaNotification')
 } as const;
 
+/**
+ * Wrapper keys used by WhatsApp around the real content. Each one may carry
+ * the actual message under `.message` (and sometimes a `.caption`).
+ */
+const contentWrapperKeys = [
+    'ephemeralMessage',
+    'viewOnceMessage',
+    'viewOnceMessageV2',
+    'viewOnceMessageV2Extension',
+    'documentWithCaptionMessage',
+    'groupMentionedMessage',
+    'botFeedbackMessage',
+    'businessMessage'
+] as const;
+
 const unwrapMessageContent = (content: any): any => extractMessageContent(content) ?? content;
 
+/**
+ * Peel every wrapper layer off a message so the real content is reached.
+ * Also returns the caption carried by the outer wrapper (a document sent with
+ * a caption keeps its caption in `documentWithCaptionMessage.caption`).
+ */
+const unwrapInnerContent = (content: any): { content: any; wrapperCaption?: string } => {
+    let current = content;
+    let wrapperCaption: string | undefined;
+
+    for (let depth = 0; depth < 6; depth++) {
+        if (!current || typeof current !== 'object') break;
+
+        let inner: any;
+        for (const key of contentWrapperKeys) {
+            const wrapper = current[key];
+            if (wrapper && typeof wrapper === 'object' && wrapper.message) {
+                inner = wrapper.message;
+                if (!wrapperCaption && typeof wrapper.caption === 'string') {
+                    wrapperCaption = wrapper.caption;
+                }
+                break;
+            }
+        }
+
+        if (!inner && current.message && current.message !== current) {
+            inner = current.message;
+        }
+
+        if (!inner) break;
+        const next = unwrapMessageContent(inner);
+        if (!next || next === current) break;
+        current = next;
+    }
+
+    return { content: current, wrapperCaption };
+};
+
+/**
+ * Caption carried by an outer wrapper (e.g. a document sent with a caption).
+ * Baileys unwraps those containers before we see them, so the caption has to
+ * be read from the raw payload too.
+ */
+const getWrapperCaption = (payload: any): string | undefined => {
+    if (!payload || typeof payload !== 'object') return undefined;
+    for (const key of contentWrapperKeys) {
+        const wrapper = payload[key];
+        if (wrapper && typeof wrapper === 'object' && typeof wrapper.caption === 'string' && wrapper.caption.trim()) {
+            return wrapper.caption;
+        }
+    }
+    return undefined;
+};
+
+/**
+ * Human-readable name of the content type. Never returns "unknown": an empty
+ * or unreadable payload is reported as "empty" so the fallback stays useful.
+ */
 const getTypeName = (payload: any): string => {
-    if (!payload || typeof payload !== 'object') return 'unknown';
-    return Object.keys(payload)[0] || 'unknown';
+    if (!payload || typeof payload !== 'object') return 'empty';
+    const keys = Object.keys(payload);
+    if (keys.length === 0) return 'empty';
+    return keys.find((key) => key !== 'message' && key.endsWith('Message'))
+        ?? keys.find((key) => key !== 'message')
+        ?? keys[0];
+};
+
+const getContentKeys = (payload: any): string[] => {
+    if (!payload || typeof payload !== 'object') return [];
+    return Object.keys(payload);
 };
 
 const formatProtocolMessage = (protocolMessage: any): string => {
@@ -106,13 +190,8 @@ const resolveLocation = (message: any, isLive: boolean) => {
 
 export const extractIncomingText = (message: any): IncomingResolution => {
     const content = unwrapMessageContent(message);
-    const inner = content?.ephemeralMessage?.message
-        || content?.viewOnceMessage?.message
-        || content?.viewOnceMessageV2?.message
-        || content?.viewOnceMessageV2Extension?.message
-        || content?.message;
-
-    const resolved = inner ? unwrapMessageContent(inner) : content;
+    const { content: resolved, wrapperCaption } = unwrapInnerContent(content);
+    const caption = wrapperCaption ?? getWrapperCaption(message) ?? getWrapperCaption(content);
     const typeName = getTypeName(resolved);
     const protocolMessage = resolved?.protocolMessage
         || (typeName === 'protocolMessage' ? resolved : undefined)
@@ -128,6 +207,12 @@ export const extractIncomingText = (message: any): IncomingResolution => {
 
     if (resolved?.extendedTextMessage?.text) {
         return { kind: 'text', text: resolved.extendedTextMessage.text };
+    }
+
+    const editedText = resolved?.editedMessage?.conversation
+        || resolved?.editedMessage?.extendedTextMessage?.text;
+    if (editedText) {
+        return { kind: 'text', text: editedText };
     }
 
     if (resolved?.imageMessage) {
@@ -146,6 +231,14 @@ export const extractIncomingText = (message: any): IncomingResolution => {
         };
     }
 
+    if (resolved?.stickerMessage) {
+        return {
+            kind: 'sticker',
+            text: t('incoming.media.sticker'),
+            stickerMessage: resolved.stickerMessage
+        };
+    }
+
     if (resolved?.audioMessage) {
         return {
             kind: 'audio',
@@ -157,8 +250,17 @@ export const extractIncomingText = (message: any): IncomingResolution => {
     if (resolved?.documentMessage) {
         return {
             kind: 'document',
-            text: resolved.documentMessage.caption || t('incoming.media.document'),
+            text: resolved.documentMessage.caption || caption || t('incoming.media.document'),
             documentMessage: resolved.documentMessage
+        };
+    }
+
+    if (resolved?.documentWithCaptionMessage) {
+        const wrapper = resolved.documentWithCaptionMessage;
+        return {
+            kind: 'document',
+            text: wrapper.caption || t('incoming.media.document'),
+            documentMessage: wrapper.message ?? wrapper
         };
     }
 
@@ -184,6 +286,17 @@ export const extractIncomingText = (message: any): IncomingResolution => {
         return { kind: 'text', text: resolved.templateButtonReplyMessage.selectedDisplayText };
     }
 
+    if (resolved?.interactiveResponseMessage) {
+        const interactive = resolved.interactiveResponseMessage;
+        const text = interactive?.body?.text
+            || interactive?.nativeFlowResponseMessage?.paramsJson
+            || interactive?.selectedDisplayText;
+        return {
+            kind: 'text',
+            text: typeof text === 'string' && text.trim() ? text : t('incoming.media.interactive')
+        };
+    }
+
     if (resolved?.reactionMessage) {
         const emoji = resolved.reactionMessage.text;
         if (emoji) {
@@ -200,5 +313,85 @@ export const extractIncomingText = (message: any): IncomingResolution => {
         };
     }
 
-    return { kind: 'unsupported', text: t('incoming.media.unsupported', { typeName }) };
+    const poll = resolved?.pollCreationMessage
+        || resolved?.pollCreationMessageV2
+        || resolved?.pollCreationMessageV3;
+    if (poll) {
+        const name = poll.name || poll.options?.[0]?.name || '';
+        const options = Array.isArray(poll.options) ? poll.options.length : 0;
+        return { kind: 'poll', text: t('incoming.media.poll', { name, options }) };
+    }
+
+    if (resolved?.pollUpdateMessage) {
+        return { kind: 'poll', text: t('incoming.media.pollUpdate') };
+    }
+
+    if (resolved?.callLogMessage) {
+        const isVideo = Boolean(resolved.callLogMessage.isVideo);
+        return {
+            kind: 'call',
+            text: isVideo ? t('incoming.media.videoCall') : t('incoming.media.voiceCall')
+        };
+    }
+
+    if (resolved?.keepInChatMessage) {
+        return { kind: 'system', text: t('incoming.media.keptInChat') };
+    }
+
+    if (resolved?.pinMessage) {
+        return { kind: 'system', text: t('incoming.media.pinned') };
+    }
+
+    if (resolved?.paymentNotificationMessage) {
+        return { kind: 'system', text: t('incoming.media.paymentNotification') };
+    }
+
+    if (resolved?.paymentInviteMessage) {
+        return { kind: 'system', text: t('incoming.media.paymentInvite') };
+    }
+
+    if (resolved?.eventMessage) {
+        return { kind: 'system', text: t('incoming.media.event') };
+    }
+
+    if (resolved?.newsletterMessage) {
+        return { kind: 'system', text: t('incoming.media.newsletter') };
+    }
+
+    if (resolved?.placeholderMessage) {
+        return { kind: 'system', text: t('incoming.media.placeholder') };
+    }
+
+    if (resolved?.messageStubType !== undefined) {
+        return { kind: 'system', text: t('incoming.media.stub') };
+    }
+
+    if (resolved?.buttonsMessage || resolved?.templateMessage || resolved?.carouselMessage) {
+        return { kind: 'system', text: t('incoming.media.interactive') };
+    }
+
+    if (resolved?.interactiveMessage) {
+        return { kind: 'system', text: t('incoming.media.interactive') };
+    }
+
+    if (resolved?.smbServerNotificationMessage || resolved?.serverErrorMessage) {
+        return { kind: 'system', text: t('incoming.media.stub') };
+    }
+
+    const keys = getContentKeys(resolved);
+    if (keys.length === 0) {
+        return {
+            kind: 'unsupported',
+            text: t('incoming.media.emptyContent'),
+            typeName: 'empty',
+            keys
+        };
+    }
+
+    return {
+        kind: 'unsupported',
+        text: t('incoming.media.unsupported', { typeName }),
+        typeName,
+        keys
+    };
 };
