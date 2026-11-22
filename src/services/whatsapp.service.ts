@@ -869,7 +869,7 @@ export class WhatsAppService {
         if (message.key.fromMe) {
             const isGroup = remoteJid.endsWith('@g.us');
             const isAllowed = isGroup
-                ? this.sessionManager.isAllowedGroup(remoteJid)
+                ? this.sessionManager.isConversationAllowed(remoteJid)
                 : this.sessionManager.isConversationAllowed(
                       this.normalizeContactNumber(remoteJid.split('@')[0])
                   );
@@ -914,7 +914,7 @@ export class WhatsAppService {
         const pushName = message.pushName || undefined;
 
         if (this.boundGroupJid) {
-            if (!this.sessionManager.isAllowedGroup(this.boundGroupJid)) {
+            if (!this.sessionManager.isConversationAllowed(this.boundGroupJid)) {
                 fileLog(`[DEBUG] Group not allowed: ${this.boundGroupJid}`);
                 await this.sessionManager.trackIgnoredNumber(this.boundGroupJid, pushName);
                 return;

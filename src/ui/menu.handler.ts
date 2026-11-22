@@ -10,6 +10,7 @@ import type { WhatsAppService } from "../services/whatsapp.service.js";
 import { manageAllowList } from "./menu/allow-list.menu.js";
 import { manageContactsList } from "./menu/contacts.menu.js";
 import { manageAllowedGroups } from "./menu/groups.menu.js";
+import { manageReplyGroups } from "./menu/reply-groups.menu.js";
 import type { MenuEnv } from "./menu/menu-context.js";
 import { manageRecents } from "./menu/recents.menu.js";
 import { manageSettings } from "./menu/settings.menu.js";
@@ -37,6 +38,7 @@ export class MenuHandler {
 		const recentsLabel = t("menu.root.recents");
 		const allowedContactsLabel = t("menu.root.allowedNumbers");
 		const allowedGroupsLabel = t("menu.root.allowedGroups");
+		const replyGroupsLabel = t("menu.root.replyGroups");
 		const updateTargetsLabel = t("menu.root.updateTargets");
 		const disconnectWhatsAppLabel = t("menu.root.disconnectWhatsApp");
 		const connectWhatsAppLabel = t("menu.root.connectWhatsApp");
@@ -50,6 +52,7 @@ export class MenuHandler {
 			options.push(t("menu.root.contactsList"));
 			options.push(allowedContactsLabel);
 			options.push(allowedGroupsLabel);
+			options.push(replyGroupsLabel);
 			options.push(updateTargetsLabel);
 			options.push(disconnectWhatsAppLabel);
 		} else {
@@ -106,6 +109,9 @@ export class MenuHandler {
 				break;
 			case allowedGroupsLabel:
 				await manageAllowedGroups(ctx, this.env());
+				break;
+			case replyGroupsLabel:
+				await manageReplyGroups(ctx, this.env());
 				break;
 			case updateTargetsLabel:
 				await manageUpdateList(ctx, this.env());

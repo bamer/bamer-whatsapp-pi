@@ -159,6 +159,10 @@ describe('MenuHandler facade — domain dispatch', () => {
             isRegistered: vi.fn().mockResolvedValue(true),
             getAllowList: vi.fn().mockReturnValue([]),
             getAllowedGroups: vi.fn().mockReturnValue([]),
+            getReplyGroups: vi.fn().mockReturnValue([]),
+            isReplyEnabledGroup: vi.fn().mockReturnValue(false),
+            addReplyGroup: vi.fn(),
+            removeReplyGroup: vi.fn(),
             getUpdateList: vi.fn().mockReturnValue([]),
             addNumber: vi.fn(),
             removeNumber: vi.fn(),
@@ -213,6 +217,7 @@ describe('MenuHandler facade — domain dispatch', () => {
         ['contactsList'],
         ['allowedNumbers'],
         ['allowedGroups'],
+        ['replyGroups'],
         ['updateTargets'],
         ['settings'],
     ])('dispatches the %s entry to its module without crashing', async (key) => {
@@ -221,6 +226,7 @@ describe('MenuHandler facade — domain dispatch', () => {
             contactsList: t('menu.root.contactsList'),
             allowedNumbers: t('menu.root.allowedNumbers'),
             allowedGroups: t('menu.root.allowedGroups'),
+            replyGroups: t('menu.root.replyGroups'),
             updateTargets: t('menu.root.updateTargets'),
             settings: t('menu.root.settings')
         };

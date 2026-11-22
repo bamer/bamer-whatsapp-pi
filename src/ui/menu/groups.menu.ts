@@ -17,6 +17,7 @@ export async function manageAllowedGroups(ctx: ExtensionCommandContext, env: Men
 	const list = sortContactsAlphabetically(
 		env.sessionManager.getAllowedGroups(),
 	);
+	ctx.ui.notify(t("menu.allowedGroups.explanation"), "info");
 	const title = t("menu.allowedGroups.title");
 	const addGroupLabel = t("menu.allowedGroups.addGroup");
 	const backLabel = t("menu.root.back");

@@ -13,19 +13,16 @@ Pi is a powerful agentic AI coding assistant that operates in your terminal. Thi
 ## Features
 
 - **Manual WhatsApp Connection**: QR code-based authentication with session persistence
-- **Allowed Contacts**: Control which phone numbers can interact with Pi
-  - Add contacts with optional names for easy identification
-  - View ignored numbers (not yet allowed) and add them when needed
-  - Manage aliases and print allowed contacts from the menu
-- **Allowed Groups**: Control which WhatsApp groups can interact with Pi
-  - Add group JIDs with optional aliases
-  - Only groups in Allowed Groups are processed by the agent
+- **Allowed Contacts**: phone numbers whose messages are displayed with their timestamp and kept for history/reports, **without triggering an assistant turn**
+- **Reply-enabled Contacts**: the only contacts whose messages trigger an assistant turn and can receive automatic replies
+- **Allowed Groups**: groups whose messages are displayed with their timestamp and kept for history/reports, **without triggering an assistant turn**
+- **Reply-enabled Groups**: the only groups whose messages trigger an assistant turn and can receive automatic replies
 - **Recents & History**: Browse recent conversations, inspect full message history, and reply from message detail view
 - **Reliable Messaging**: Queue-based message sending with retry logic
 - **TUI Integration**: Menu-driven interface for managing connections, contacts, and recent chats
 - **Group-Only Mode**: Bind the agent to a single WhatsApp group with `--whatsapp-group`
 - **Media Support**: 
-  - **Vision Analysis**: Automatically forwards WhatsApp images to Pi for analysis.
+  - **Vision Analysis**: forwards images to Pi only for reply-enabled conversations; history-only images stay in the local transcript.
   - **Audio Transcription**: Transcribes voice notes locally with Whisper.cpp (`whisper-cpp-node`); `ffmpeg` is used to convert WhatsApp audio to 16 kHz mono WAV first.
   - **Document Handling**: Downloads and stores documents (PDF, text) for agent access; PDFs include a bounded text preview when readable.
 
@@ -86,10 +83,10 @@ pi
 3. Open `/whatsapp` and choose **Connect / Reconnect WhatsApp**.
    - QR appears only on first pair or after logoff.
 
-4. Add the chat you will use with Pi to **Allowed Contacts** or **Allowed Groups**.
-
-5. Send a message from that allowed chat to Pi.
-   - Pi replies in same thread.
+4. Add chats to **Allowed Contacts / Allowed Groups** for history-only display, and to **Reply-enabled Contacts / Reply-enabled Groups** when Pi may answer.
+5. Send a message from a reply-enabled chat to Pi.
+   - Pi replies in the same thread.
+   - Allowed-only chats remain visible with their date and time but never trigger a turn.
    - Use **Recents** only to browse history or reply manually.
 
 After first pairing, you can start Pi with auto-connect enabled:
@@ -143,10 +140,10 @@ pi update --extensions                              # later updates (reinstalls 
 
 ## How It Works
 
-- Pi processes **incoming** messages only from allowed contacts or allowed groups.
-- **Recents** is history browser, not trigger.
+- Allowed contacts/groups are shown with `DD/MM/YYYY HH:mm` and recorded for history and the morning recap; they never trigger an assistant turn.
+- Only reply-enabled contacts/groups trigger a turn and can receive automatic replies.
+- **Recents** is a history browser, not a trigger.
 - **Send Message** and `send_wa_message` are outbound only.
-- If you message yourself, WhatsApp may show sent/read ticks, but that does not guarantee Pi will treat it as a trigger.
 
 ## LLM-Callable Tools
 
@@ -178,8 +175,10 @@ The three read-only tools query the local recents store at `~/.pi/agent/extensio
 - **Disconnect WhatsApp** - Stop WhatsApp connection
 - **Logoff (Delete Session)** - Remove all credentials and session data
 - **Recents** - Open recent conversations, view history, and reply
-- **Allowed Contacts** - Manage contacts that can interact with Pi
-- **Allowed Groups** - Manage WhatsApp groups that can interact with Pi
+- **Allowed Contacts** - Manage history-only contacts
+- **Allowed Groups** - Manage history-only groups
+- **Reply-enabled Contacts** - Manage contacts whose messages trigger turns and replies
+- **Reply-enabled Groups** - Manage groups whose messages trigger turns and replies
 
 ### Allowed Contacts Management
 - **Add Contact** - Add a new contact to the allowed contacts list (format: +5511999999999)
@@ -187,8 +186,12 @@ The three read-only tools query the local recents store at `~/.pi/agent/extensio
 - **Back** - Return to main menu
 
 ### Allowed Groups Management
-- **Add Group** - Add a WhatsApp group JID to the allowed groups list (format: 120363012345@g.us)
+- **Add Group** - Add a WhatsApp group JID for history-only display (format: 120363012345@g.us)
 - **Select a group** - Open a submenu with **History**, **Send Message**, **Print Group JID**, **Add Alias**, **Remove Alias**, **Remove Group**, and **Back**
+
+### Reply-enabled Groups Management
+- **Add Group** - Add a WhatsApp group whose messages may trigger an assistant turn and automatic replies
+- **Select a group**, then **Remove from Reply-enabled Groups** to keep its history while stopping turns and replies
 
 ### Recents Management
 - **History** - Open full message history for that conversation

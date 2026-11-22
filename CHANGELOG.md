@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.16.0] - 2026-11-22
+
+### Added
+- **Separate history and reply permissions for groups**: `allowedGroups` now means display + history only. The new `replyGroups` list controls which groups may trigger an assistant turn and receive automatic replies. On first load, existing groups are migrated into `replyGroups` **except FAMILLE**, which stays history-only.
+- **Reply-enabled Groups menu**: add/remove groups from `/whatsapp` → **Reply-enabled Groups (Carl can reply)**.
+- **Timestamp on incoming display**: incoming messages are prefixed with `DD/MM/YYYY HH:mm`, including history-only entries.
+
+### Changed
+- **Allowed Contacts and Allowed Groups never trigger an assistant turn**: their messages are still recorded and displayed, but use muted local entries instead of `sendUserMessage`. History-only images use the local `whatsapp-photo` renderer and are not sent to the model.
+- **Automatic replies follow the same rule**: `message_end`, `agent_start` presence and `send_wa_message` only target the operator, Reply-enabled Contacts or Reply-enabled Groups. History-only conversations no longer show a typing indicator.
+
 ## [1.15.3] - 2026-11-16
 
 ### Added

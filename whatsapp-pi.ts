@@ -201,14 +201,27 @@ export default function (pi: ExtensionAPI) {
 	);
 	let _ctx: ExtensionContext | undefined;
 
+	/** Only these conversations may trigger an assistant turn or an automatic reply. */
+	const isReplyEnabledConversation = async (jid: string): Promise<boolean> => {
+		const operatorJid = whatsappService.getOperatorJid();
+		if (operatorJid && jid === whatsappService.resolveOutboundRecipientJid(operatorJid)) {
+			return true;
+		}
+		return SessionManager.isGroupJid(jid)
+			? sessionManager.isReplyEnabledGroup(jid)
+			: sessionManager.isAllowedUpdateTarget(jid);
+	};
+
 	const formatFooterStatus = (status: string) => {
 		if (status !== t("service.whatsapp.connected")) {
 			return status;
 		}
 
-		const allowedChats =
-			sessionManager.getAllowList().length +
-			sessionManager.getAllowedGroups().length;
+		const allowedChats = new Set([
+			...sessionManager.getAllowList().map(c => c.number),
+			...sessionManager.getAllowedGroups().map(c => c.number),
+			...sessionManager.getReplyGroups().map(c => c.number),
+		]).size;
 		if (allowedChats === 0) {
 			return `${status} - No chats`;
 		}
@@ -392,6 +405,13 @@ export default function (pi: ExtensionAPI) {
 					}
 				}
 			}
+			if (Array.isArray(data.replyGroups)) {
+				for (const g of data.replyGroups) {
+					const groupJid = typeof g === "string" ? g : g.number;
+					const name = typeof g === "string" ? undefined : g.name;
+					await sessionManager.addReplyGroup(groupJid, name);
+				}
+			}
 			if (Array.isArray(data.allowedGroups)) {
 				for (const g of data.allowedGroups) {
 					const groupJid = typeof g === "string" ? g : g.number;
@@ -487,10 +507,9 @@ export default function (pi: ExtensionAPI) {
 		const sender = remoteJid?.split("@")[0] || "unknown";
 		const pushName = msg.pushName || "WhatsApp User";
 
-		// Mark as read and start typing indicator immediately
+		// Mark as read immediately; typing is enabled only for reply-enabled chats.
 		if (remoteJid && msg.key.id) {
 			whatsappService.markRead(remoteJid, msg.key.id, msg.key.fromMe);
-			whatsappService.sendPresence(remoteJid, "composing");
 		}
 
 		// Reset tool-sent flag for this new incoming message
@@ -502,7 +521,7 @@ export default function (pi: ExtensionAPI) {
 			return;
 		}
 
-		const { text, imageBuffer, imageMimeType, savedMediaPath: _savedMediaPath } =
+		const { text, imageBuffer, imageMimeType, savedMediaPath } =
 			await incomingMediaService.process(resolved, pushName);
 
 		// Media indicator for outgoing messages
@@ -551,9 +570,10 @@ export default function (pi: ExtensionAPI) {
 		const lookupGroupName = (groupJid: string): string => {
 			const subject = whatsappService.getGroupSubject(groupJid);
 			if (subject) return subject;
-			const g = sessionManager
-				.getAllowedGroups()
-				.find((c) => c.number === groupJid);
+			const g = [
+				...sessionManager.getAllowedGroups(),
+				...sessionManager.getReplyGroups(),
+			].find((c) => c.number === groupJid);
 			return g?.name || groupJid;
 		};
 
@@ -608,7 +628,7 @@ export default function (pi: ExtensionAPI) {
 		const languagesTag = languagesHint ? ` [speaks: ${languagesHint}]` : "";
 		const groupLanguagesTag = groupLanguages ? ` [group language: ${groupLanguages}]` : "";
 
-		const messageHeader =
+		const messageHeaderBase =
 			isFromMe ?
 				`${fromMeName} [${describeSender()}] sent to ${isGroup ? groupLabel : `${lookupName(sender)} (DM)`}${mediaIndicator ? ` ${mediaIndicator}` : ""}:`
 			: isOperator ? `[Operator] ${pushName} (${sender}):`
@@ -616,6 +636,14 @@ export default function (pi: ExtensionAPI) {
 				`Message from ${pushName} (${describeSender()}) in group ${groupLabel}${groupLanguagesTag}:`
 			:	`Direct message from ${pushName} (${sender})${languagesTag}:`;
 
+		const rawTimestamp = Number(msg.messageTimestamp);
+		const timestampMs = Number.isFinite(rawTimestamp) && rawTimestamp > 0
+			? (rawTimestamp < 1_000_000_000_000 ? rawTimestamp * 1000 : rawTimestamp)
+			: Date.now();
+		const receivedAt = new Date(timestampMs);
+		const pad2 = (value: number) => String(value).padStart(2, "0");
+		const timestampTag = `[${pad2(receivedAt.getDate())}/${pad2(receivedAt.getMonth() + 1)}/${receivedAt.getFullYear()} ${pad2(receivedAt.getHours())}:${pad2(receivedAt.getMinutes())}]`;
+		const messageHeader = `${timestampTag} ${messageHeaderBase}`;
 		logger.log(`[WhatsApp-Pi] ${messageHeader} ${text}`);
 
 		// Outgoing echoes are shown in the chat for awareness. Messages sent by
@@ -634,6 +662,20 @@ export default function (pi: ExtensionAPI) {
 				});
 				return;
 			}
+		}
+
+		if (!await isReplyEnabledConversation(remoteJid ?? "")) {
+			if (savedMediaPath && imageMimeType) {
+				pi.appendEntry("whatsapp-photo", { path: savedMediaPath, mimeType: imageMimeType });
+			}
+			pi.appendEntry("whatsapp-echo", { content: `${messageHeader} ${text}` });
+			logger.log(`[WhatsApp-Pi] Display only: history-only conversation ${remoteJid}`);
+			return;
+		}
+
+		// Only a reply-enabled conversation makes the contact see us typing.
+		if (remoteJid) {
+			whatsappService.sendPresence(remoteJid, "composing");
 		}
 
 		// Use a standard delivery for ALL messages to ensure TUI consistency
@@ -759,13 +801,13 @@ export default function (pi: ExtensionAPI) {
 			);
 
 			const updateList = sessionManager.getUpdateList();
-			const isAllowed = await sessionManager.isAllowedUpdateTarget(resolvedJid);
+			const isAllowed = await isReplyEnabledConversation(resolvedJid);
 			logger.log(
 				`[send_wa_message] DEBUG: updateList=[${updateList.join(",")}], isAllowed=${isAllowed}`,
 			);
 
 			if (!isToOperator) {
-				if (updateList.length > 0 && !isAllowed) {
+				if (!isAllowed && (SessionManager.isGroupJid(resolvedJid) || updateList.length > 0)) {
 					logger.log(
 						`[send_wa_message] BLOCKED: ${resolvedJid} not in updateList and not operator`,
 					);
@@ -777,7 +819,7 @@ export default function (pi: ExtensionAPI) {
 								type: "text" as const,
 								text: JSON.stringify({
 									success: false,
-									error: `Recipient ${resolvedJid} is not in the update list. Only approved numbers can receive messages.`,
+									error: `Recipient ${resolvedJid} is not reply-enabled. Only Reply-enabled Contacts or Groups can receive messages.`,
 									attempts: 0,
 								}),
 							},
@@ -1380,6 +1422,7 @@ export default function (pi: ExtensionAPI) {
 				status: sessionManager.getStatus(),
 				allowList: sessionManager.getAllowList(),
 				allowedGroups: sessionManager.getAllowedGroups(),
+        replyGroups: sessionManager.getReplyGroups(),
 			});
 			refreshFooterStatus();
 		},
@@ -1389,7 +1432,7 @@ export default function (pi: ExtensionAPI) {
 	pi.on("agent_start", async (_event, _ctx) => {
 		if (sessionManager.getStatus() !== "connected") return;
 		const lastJid = whatsappService.getLastRemoteJid();
-		if (lastJid) {
+		if (lastJid && await isReplyEnabledConversation(lastJid)) {
 			await whatsappService.sendPresence(
 				whatsappService.resolveOutboundRecipientJid(lastJid),
 				"composing",
@@ -1417,10 +1460,10 @@ export default function (pi: ExtensionAPI) {
 				return;
 			}
 
-			// Only auto-reply if recipient is in updateList (allowed proactive target)
+			// Only auto-reply to Reply-enabled Contacts or Groups.
 			const isUpdateTarget =
 				outboundJid &&
-				(await sessionManager.isAllowedUpdateTarget(outboundJid));
+				(await isReplyEnabledConversation(outboundJid));
 
 			if (!isUpdateTarget) {
 				return; // Don't auto-reply to contacts not in updateList

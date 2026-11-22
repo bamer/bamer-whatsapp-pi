@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => {
         getStatus: vi.fn().mockReturnValue('connected'),
         getAllowList: vi.fn().mockReturnValue([]),
         getAllowedGroups: vi.fn().mockReturnValue([]),
+        getReplyGroups: vi.fn().mockReturnValue([]),
+        isReplyEnabledGroup: vi.fn().mockReturnValue(true),
         getUpdateList: vi.fn().mockReturnValue([]),
         getAutoConnect: vi.fn().mockReturnValue(false),
         getFooterMode: vi.fn().mockReturnValue("full"),
@@ -191,8 +193,31 @@ describe('whatsapp-pi tools', () => {
             expect(result.isError).toBe(true);
             const parsed = parseContent(result);
             expect(parsed.success).toBe(false);
-            expect(parsed.error).toContain('not in the update list');
+            expect(parsed.error).toContain('not reply-enabled');
             expect(mocks.whatsappService.sendMessage).not.toHaveBeenCalled();
+        });
+
+        it('blocks a history-only group', async () => {
+            mocks.sessionManager.isReplyEnabledGroup.mockReturnValue(false);
+            const result = await pi.tools.get('send_wa_message').execute('tc', {
+                jid: '33783420742-1540048029@g.us',
+                message: 'no family reply'
+            });
+            expect(result.isError).toBe(true);
+            expect(parseContent(result).error).toContain('not reply-enabled');
+            expect(mocks.whatsappService.sendMessage).not.toHaveBeenCalled();
+        });
+
+        it('allows a reply-enabled group even when the contact update list is not empty', async () => {
+            mocks.sessionManager.getUpdateList.mockReturnValue([{ number: '+approved' }]);
+            mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(false);
+            mocks.sessionManager.isReplyEnabledGroup.mockReturnValue(true);
+            const result = await pi.tools.get('send_wa_message').execute('tc', {
+                jid: '120363409409770410@g.us',
+                message: 'group update'
+            });
+            expect(result.isError).toBe(false);
+            expect(mocks.whatsappService.sendMessage).toHaveBeenCalledWith('120363409409770410@g.us', 'group update');
         });
 
         it('sends fire-and-forget to an approved target and records a pending message', async () => {

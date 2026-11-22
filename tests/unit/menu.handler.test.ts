@@ -65,6 +65,10 @@ const createServices = () => {
         setAllowedContactAlias: vi.fn().mockResolvedValue(undefined),
         removeAllowedContactAlias: vi.fn().mockResolvedValue(undefined),
         getAllowedGroups: vi.fn().mockReturnValue([]),
+        getReplyGroups: vi.fn().mockReturnValue([]),
+        isReplyEnabledGroup: vi.fn().mockReturnValue(false),
+        addReplyGroup: vi.fn().mockResolvedValue(undefined),
+        removeReplyGroup: vi.fn().mockResolvedValue(undefined),
         getAllowedGroup: vi.fn().mockReturnValue(undefined),
         addAllowedGroup: vi.fn().mockResolvedValue(undefined),
         removeAllowedGroup: vi.fn().mockResolvedValue(undefined),
@@ -298,14 +302,14 @@ describe('MenuHandler', () => {
             { number: '120363111@g.us', name: 'Alpha' }
         ]);
         const ctx = createContext({
-            selects: ['Allowed Groups', 'Add Group', 'Back', 'Back'],
+            selects: ['Allowed Groups (history only — no replies)', 'Add Group', 'Back', 'Back'],
             inputs: ['120363999@g.us']
         });
         const handler = new MenuHandler({} as any, whatsappService as any, sessionManager as any, recentsService as any);
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.select).toHaveBeenCalledWith('Allowed Groups', [
+        expect(ctx.ui.select).toHaveBeenCalledWith('Allowed Groups (history only — no replies)', [
             'Alpha (120363111@g.us)',
             'Zeta (120363222@g.us)',
             'Add Group',
@@ -323,7 +327,7 @@ describe('MenuHandler', () => {
         ]);
         const ctx = createContext({
             selects: [
-                'Allowed Groups',
+                'Allowed Groups (history only — no replies)',
                 'Alpha (120363111@g.us)',
                 'Back',
                 'Back',
@@ -625,5 +629,37 @@ describe('MenuHandler', () => {
         expect(historyOptions![2]).toContain('newer day but earlier time');
         expect(historyOptions![3]).toContain('older day but later time');
         expect(historyOptions![3]).toContain('...');
+    });
+    it('adds a group to Reply-enabled Groups', async () => {
+        const { whatsappService, sessionManager, recentsService } = createServices();
+        const ctx = createContext({
+            selects: ['Reply-enabled Groups (Carl can reply)', 'Add Group', 'Back', 'Back'],
+            inputs: ['120363999@g.us']
+        });
+        const handler = new MenuHandler({} as any, whatsappService as any, sessionManager as any, recentsService as any);
+
+        await handler.handleCommand(ctx as any);
+
+        expect(sessionManager.addReplyGroup).toHaveBeenCalledWith('120363999@g.us', undefined);
+    });
+
+    it('removes a group from Reply-enabled Groups after confirmation', async () => {
+        const { whatsappService, sessionManager, recentsService } = createServices();
+        sessionManager.getReplyGroups.mockReturnValue([{ number: '120363111@g.us', name: 'Alpha' }]);
+        const ctx = createContext({
+            selects: [
+                'Reply-enabled Groups (Carl can reply)',
+                'Alpha (120363111@g.us)',
+                'Remove from Reply-enabled Groups',
+                'Back',
+                'Back'
+            ],
+            confirms: [true]
+        });
+        const handler = new MenuHandler({} as any, whatsappService as any, sessionManager as any, recentsService as any);
+
+        await handler.handleCommand(ctx as any);
+
+        expect(sessionManager.removeReplyGroup).toHaveBeenCalledWith('120363111@g.us');
     });
 });

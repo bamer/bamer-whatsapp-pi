@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => {
         getStatus: vi.fn().mockReturnValue('connected'),
         getAllowList: vi.fn().mockReturnValue([{ number: '+5511999998888', name: 'Ana' }]),
         getAllowedGroups: vi.fn().mockReturnValue([]),
+        getReplyGroups: vi.fn().mockReturnValue([]),
+        isReplyEnabledGroup: vi.fn().mockReturnValue(true),
         setGroupJidForAuth: vi.fn(),
         getAutoConnect: vi.fn().mockReturnValue(false),
         getFooterMode: vi.fn().mockReturnValue("full"),
@@ -21,7 +23,7 @@ const mocks = vi.hoisted(() => {
         getUpdateList: vi.fn().mockReturnValue([]),
         getContactLanguages: vi.fn().mockReturnValue(undefined),
         getAllowedGroupLanguages: vi.fn().mockReturnValue(undefined),
-        isAllowedUpdateTarget: vi.fn().mockResolvedValue(false)
+        isAllowedUpdateTarget: vi.fn().mockResolvedValue(true)
     });
 
     const createWhatsAppService = () => ({
@@ -372,7 +374,7 @@ describe('whatsapp-pi extension', () => {
         expect(mocks.whatsappService.markRead).toHaveBeenCalledWith('5511999998888@s.whatsapp.net', 'WA1', false);
         expect(mocks.whatsappService.sendPresence).toHaveBeenCalledWith('5511999998888@s.whatsapp.net', 'composing');
         expect(pi.sendUserMessage).toHaveBeenCalledWith(
-            'Direct message from Ana (5511999998888): hello from whatsapp',
+            expect.stringContaining('Direct message from Ana (5511999998888): hello from whatsapp'),
             { deliverAs: 'followUp' }
         );
     });
@@ -475,7 +477,7 @@ describe('whatsapp-pi extension', () => {
         });
 
         expect(pi.sendUserMessage).toHaveBeenCalledWith(
-            'Message from Ana (+5511999998888) in group 120363012345@g.us (group): hello from whatsapp',
+            expect.stringContaining('Message from Ana (+5511999998888) in group 120363012345@g.us (group): hello from whatsapp'),
             { deliverAs: 'followUp' }
         );
     });

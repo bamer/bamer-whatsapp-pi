@@ -72,6 +72,8 @@ export class SessionManager {
     private allowedGroups: Contact[] = [];
     private ignoredNumbers: Contact[] = [];
     private updateList: Contact[] = [];
+    private replyGroups: Contact[] = [];
+    private replyGroupsDirty = false;
     private whatsappContacts: WhatsAppContact[] = [];
     private autoConnect = false;
     private assistantName = 'Agent Pi';
@@ -147,6 +149,10 @@ export class SessionManager {
             this.allowedGroups = this.mergeContacts(loadedAllowedGroups, migratedGroups);
             this.ignoredNumbers = (config.ignoredNumbers || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[];
             this.updateList = (config.updateList || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[];
+            const migrateReplyGroups = !Array.isArray(config.replyGroups);
+            this.replyGroups = migrateReplyGroups
+                ? loadedAllowedGroups.filter(c => c.number !== '33783420742-1540048029@g.us') // FAMILLE: history only
+                : (config.replyGroups || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[];
             this.whatsappContacts = (config.whatsappContacts || []).map((c: any) => c) as WhatsAppContact[];
             // Validate and deduplicate all contact lists
             const warnings = this.validateAndDeduplicateContacts();
@@ -167,7 +173,7 @@ export class SessionManager {
             this.logRetentionDays = config.logRetentionDays || 7;
             this.footerMode = config.footerMode === 'compact' ? 'compact' : 'full';
 
-            if (recovered) {
+            if (recovered || migrateReplyGroups) {
                 await this.saveConfig();
             }
         } catch {
@@ -235,10 +241,14 @@ export class SessionManager {
             
             // Preserve external updateList changes by reading current config
             let externalUpdateList: Contact[] = [];
+            let diskReplyGroups: Contact[] | undefined;
             try {
                 const data = await readFile(this.configPath, 'utf-8');
                 const config = JSON.parse(data);
                 externalUpdateList = (config.updateList || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[];
+                diskReplyGroups = Array.isArray(config.replyGroups)
+                    ? (config.replyGroups || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[]
+                    : undefined;
             } catch {
                 // Ignore read errors, use in-memory list
             }
@@ -290,6 +300,7 @@ export class SessionManager {
                 allowedGroups,
                 ignoredNumbers: this.ignoredNumbers,
                 updateList: externalUpdateList.length > 0 ? externalUpdateList : this.updateList,
+                replyGroups: this.replyGroupsDirty ? this.replyGroups : (diskReplyGroups ?? this.replyGroups),
                 status: this.status,
                 hasAuthState: this.hasAuthState,
                 brandVisibility: this.brandVisibility,
@@ -318,6 +329,7 @@ export class SessionManager {
             await this.removeConfigTempFile(tempPath);
             fileLog(t('session.manager.failedSaveConfig') + ' ' + error);
         }
+        this.replyGroupsDirty = false;
         // Validate after save
         this.validateAndDeduplicateContacts();
     }
@@ -566,9 +578,51 @@ export class SessionManager {
         return this.allowedGroups.some(c => c.number === groupJid);
     }
 
+    getReplyGroups(): Contact[] {
+        return this.replyGroups.map(SessionManager.presentContact);
+    }
+
+    isReplyEnabledGroup(groupJid: string): boolean {
+        return this.replyGroups.some(c => c.number === groupJid);
+    }
+
+    private async reloadReplyGroups(): Promise<void> {
+        try {
+            const data = await readFile(this.configPath, 'utf-8');
+            const config = JSON.parse(data);
+            if (Array.isArray(config.replyGroups)) {
+                this.replyGroups = (config.replyGroups || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[];
+            }
+        } catch {
+            // Keep the in-memory list when the config cannot be reloaded.
+        }
+    }
+
+    async addReplyGroup(groupJid: string, name?: string) {
+        if (!SessionManager.isGroupJid(groupJid)) return;
+        await this.reloadReplyGroups();
+        const existing = this.replyGroups.find(c => c.number === groupJid);
+        if (!existing) {
+            this.replyGroups.push({ number: groupJid, name });
+        } else if (name && !existing.name) {
+            existing.name = name;
+        } else {
+            return;
+        }
+        this.replyGroupsDirty = true;
+        await this.saveConfig();
+    }
+
+    async removeReplyGroup(groupJid: string) {
+        await this.reloadReplyGroups();
+        this.replyGroups = this.replyGroups.filter(c => c.number !== groupJid);
+        this.replyGroupsDirty = true;
+        await this.saveConfig();
+    }
+
     isConversationAllowed(sender: string): boolean {
         return SessionManager.isGroupJid(sender)
-            ? this.isAllowedGroup(sender)
+            ? (this.isAllowedGroup(sender) || this.isReplyEnabledGroup(sender))
             : this.isAllowed(sender);
     }
 
@@ -751,6 +805,7 @@ export class SessionManager {
         this.allowedGroups = this.deduplicateList(this.allowedGroups);
         this.ignoredNumbers = this.deduplicateList(this.ignoredNumbers);
         this.updateList = this.deduplicateList(this.updateList);
+        this.replyGroups = this.deduplicateList(this.replyGroups);
 
         return warnings;
     }

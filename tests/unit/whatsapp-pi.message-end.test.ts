@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => {
         getStatus: vi.fn().mockReturnValue('connected'),
         getAllowList: vi.fn().mockReturnValue([]),
         getAllowedGroups: vi.fn().mockReturnValue([]),
+        getReplyGroups: vi.fn().mockReturnValue([]),
+        isReplyEnabledGroup: vi.fn().mockReturnValue(true),
         getUpdateList: vi.fn().mockReturnValue([]),
         getAutoConnect: vi.fn().mockReturnValue(false),
         getFooterMode: vi.fn().mockReturnValue("full"),
@@ -309,5 +311,39 @@ describe('whatsapp-pi message_end handler', () => {
             '5511999998888@s.whatsapp.net',
             'Follow up'
         );
+    });
+    it('does not auto-reply to a history-only contact', async () => {
+        const registerExtension = await loadExtension();
+        const pi = createMockPi();
+        const ctx = createMockContext();
+        mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(false);
+        registerExtension(pi as any);
+        await pi.handlers.get('message_end')!(makeAssistantEvent('No reply'), ctx);
+        expect(mocks.whatsappService.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('auto-replies to a reply-enabled group', async () => {
+        const registerExtension = await loadExtension();
+        const pi = createMockPi();
+        const ctx = createMockContext();
+        mocks.whatsappService.getLastRemoteJid.mockReturnValue('120363409409770410@g.us');
+        mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(false);
+        mocks.sessionManager.isReplyEnabledGroup.mockReturnValue(true);
+        registerExtension(pi as any);
+        await pi.handlers.get('session_start')!({}, ctx);
+        await pi.handlers.get('message_end')!(makeAssistantEvent('Group reply'), ctx);
+        await flushAsync();
+        expect(mocks.whatsappService.sendMessage).toHaveBeenCalledWith('120363409409770410@g.us', 'Group reply');
+    });
+
+    it('does not auto-reply to a history-only group', async () => {
+        const registerExtension = await loadExtension();
+        const pi = createMockPi();
+        const ctx = createMockContext();
+        mocks.whatsappService.getLastRemoteJid.mockReturnValue('33783420742-1540048029@g.us');
+        mocks.sessionManager.isReplyEnabledGroup.mockReturnValue(false);
+        registerExtension(pi as any);
+        await pi.handlers.get('message_end')!(makeAssistantEvent('No family reply'), ctx);
+        expect(mocks.whatsappService.sendMessage).not.toHaveBeenCalled();
     });
 });

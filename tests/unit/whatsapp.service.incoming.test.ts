@@ -319,7 +319,7 @@ describe('WhatsAppService — incoming message flows', () => {
         });
 
         it('tracks and drops messages from a disallowed bound group', async () => {
-            const manager = createSessionManager({ isAllowedGroup: vi.fn().mockReturnValue(false) });
+            const manager = createSessionManager({ isConversationAllowed: vi.fn().mockReturnValue(false) });
             const { service, socket, manager: m } = await boot(manager);
             service.setGroupBinding(GROUP);
 

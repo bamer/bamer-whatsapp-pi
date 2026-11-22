@@ -11,10 +11,12 @@ const mocks = vi.hoisted(() => {
         addAllowedGroup: vi.fn().mockResolvedValue(undefined),
         getAllowList: vi.fn().mockReturnValue([]),
         getAllowedGroups: vi.fn().mockReturnValue([]),
+        getReplyGroups: vi.fn().mockReturnValue([]),
+        isReplyEnabledGroup: vi.fn().mockReturnValue(true),
         getUpdateList: vi.fn().mockReturnValue([]),
         getAutoConnect: vi.fn().mockReturnValue(false),
         getFooterMode: vi.fn().mockReturnValue("full"),
-        isAllowedUpdateTarget: vi.fn().mockResolvedValue(false),
+        isAllowedUpdateTarget: vi.fn().mockResolvedValue(true),
         setGroupJidForAuth: vi.fn(),
         getContactLanguages: vi.fn().mockReturnValue(undefined),
         getAllowedGroupLanguages: vi.fn().mockReturnValue(undefined),
@@ -560,6 +562,48 @@ describe('whatsapp-pi — message callback & session events', () => {
             statusCb('| WhatsApp: Disconnected');
 
             expect((ctx.ui.setStatus as any).mock.calls.at(-1)[1]).toBe('| WhatsApp: Disconnected');
+        });
+    });
+    describe('history-only conversations', () => {
+        it('displays a DM with date and minutes without triggering a turn or typing', async () => {
+            mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(false);
+            await messageCallback!(dm('historique', { key: { id: 'H1' }, top: { messageTimestamp: 1795310337 } }));
+            expect(lastEchoText()).toMatch(/^\[\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\] Direct message from Ben/);
+            expect(lastEchoText()).toContain('historique');
+            expect(pi.sendUserMessage).not.toHaveBeenCalled();
+            expect(mocks.whatsappService.sendPresence).not.toHaveBeenCalledWith(expect.anything(), 'composing');
+        });
+
+        it('displays an allowed group message without triggering a turn when replies are disabled', async () => {
+            mocks.sessionManager.isReplyEnabledGroup.mockReturnValue(false);
+            await messageCallback!(dm('message famille', {
+                key: { remoteJid: '33783420742-1540048029@g.us', id: 'H2' }
+            }));
+            expect(lastEchoText()).toContain('message famille');
+            expect(pi.sendUserMessage).not.toHaveBeenCalled();
+            expect(mocks.whatsappService.sendPresence).not.toHaveBeenCalledWith(expect.anything(), 'composing');
+        });
+
+        it('renders history-only images locally without sending them to the model', async () => {
+            mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(false);
+            mocks.incomingMediaService.process.mockResolvedValue({
+                text: '[Image]',
+                imageBuffer: Buffer.from('imgbytes'),
+                imageMimeType: 'image/jpeg',
+                savedMediaPath: '/tmp/history-image.jpg'
+            });
+            await messageCallback!(dm('photo', { key: { id: 'H3' } }));
+            expect(pi.appendEntry).toHaveBeenCalledWith('whatsapp-photo', {
+                path: '/tmp/history-image.jpg',
+                mimeType: 'image/jpeg'
+            });
+            expect(lastEchoText()).toContain('[Image]');
+            expect(pi.sendUserMessage).not.toHaveBeenCalled();
+        });
+
+        it('adds the timestamp to reply-enabled prompts too', async () => {
+            await messageCallback!(dm('avec date', { key: { id: 'H4' }, top: { messageTimestamp: 1795310337 } }));
+            expect(lastSentText()).toMatch(/^\[\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\] Direct message from Ben/);
         });
     });
 });
