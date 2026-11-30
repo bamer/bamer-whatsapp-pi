@@ -24,7 +24,7 @@ Pi is a powerful agentic AI coding assistant that operates in your terminal. Thi
 - **Group-Only Mode**: Bind the agent to a single WhatsApp group with `--whatsapp-group`
 - **Media Support**: 
   - **Vision Analysis**: forwards images to Pi only for reply-enabled conversations; history-only images stay in the local transcript.
-  - **Audio Transcription**: Transcribes voice notes locally with Whisper.cpp (`whisper-cpp-node`); `ffmpeg` is used to convert WhatsApp audio to 16 kHz mono WAV first.
+  - **Audio Transcription**: Transcribes voice notes locally with sherpa-onnx (NeMo Parakeet TDT int8); `ffmpeg` converts WhatsApp audio to 16 kHz mono WAV first.
   - **Document Handling**: Downloads and stores documents (PDF, text) for agent access; PDFs include a bounded text preview when readable.
 
 ## Prerequisites
@@ -57,7 +57,9 @@ See the [Pi documentation](https://pi.dev/docs/latest) for full setup, providers
 
 ### Audio Transcription
 
-Audio transcription uses `whisper-cpp-node` and `ffmpeg`.
+Audio transcription calls [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) directly — no external transcription script and no Whisper dependency.
+
+It expects the offline binary at `~/sherpa-onnx/build/bin/sherpa-onnx-offline` and the int8 NeMo Parakeet TDT model files under `~/.config/telepi/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/` (tokens + encoder/decoder/joiner). `ffmpeg` must be available in PATH.
 
 Install dependencies:
 ```bash
@@ -229,7 +231,7 @@ npm test
 
 - `--whatsapp-pi-online` auto-connects when credentials already exist.
 - `--whatsapp-group <jid>` binds Pi to one WhatsApp group.
-- Media handling is local: images for vision, audio via Whisper.cpp + ffmpeg, documents stored under `.pi-data/whatsapp/documents/`.
+- Media handling is local: images for vision, audio via sherpa-onnx + ffmpeg, documents stored under `.pi-data/whatsapp/documents/`.
 - Recents/history live in `~/.pi/agent/extensions/whatsapp-pi/recents/recents.json`.
 - The `~/.pi/agent/extensions/whatsapp-pi/` folder is **data only** (`auth/`, `recents/`, `config.json`, `contacts.json`, `whatsapp-medias/`, logs). Never place extension sources (`package.json`, `whatsapp-pi.ts`, `src/`) in it — see [Deploying / updating the extension](#deploying--updating-the-extension).
 - Session state, allow lists, and startup reconnects are persisted locally.

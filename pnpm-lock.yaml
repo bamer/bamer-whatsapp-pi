@@ -20,9 +20,6 @@ importers:
       qrcode-terminal:
         specifier: ^0.12.0
         version: 0.12.0
-      whisper-cpp-node:
-        specifier: ^0.2.12
-        version: 0.2.12
     devDependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '>=1.7.0'
@@ -1062,21 +1059,6 @@ packages:
   '@wasm-audio-decoders/opus-ml@0.0.2':
     resolution: {integrity: sha512-58rWEqDGg+CKCyEeKm2KoxxSwTWtHh/NLTW9ObR4K8CGF6VwuuGudEI1CtniS/oSRmL1nJq/eh8MKARiluw4DQ==}
 
-  '@whisper-cpp-node/darwin-arm64@0.2.12':
-    resolution: {integrity: sha512-8sQE1pNzi/Osy1OfGMLes9Mwc5hWh59u2lJWKyM4HVLTl6h9LIb44bZINtgmlwUKVxECIpzQ7VnCKyY6eWJOnQ==}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@whisper-cpp-node/win32-ia32@0.2.7':
-    resolution: {integrity: sha512-L3D7Kpi76yBGXOXkHcVCye6jcINyg4R6eis8MhC08bCVbojamTEbEtoUD7XYcLPXX1KJxrm51DO0uzhVsRgOlQ==}
-    cpu: [ia32]
-    os: [win32]
-
-  '@whisper-cpp-node/win32-x64@0.2.11':
-    resolution: {integrity: sha512-MTVwIoJ/lMz53jZIT0XHQu9/38Vg/Kp+khcOKEyfQmXMf+m5VR8kn1Pr3Y/nMkQo6H9EojTmOArgR7BjrcADMg==}
-    cpu: [x64]
-    os: [win32]
-
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
     peerDependencies:
@@ -2036,10 +2018,6 @@ packages:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
     engines: {node: '>= 8'}
     hasBin: true
-
-  whisper-cpp-node@0.2.12:
-    resolution: {integrity: sha512-Y9cO+WJyzjcGOxFEEUiZETOVX3PBEmWsFHceAdjX7pprWxVibleTFgxItnHcvsu4CK26kURsgAJzC+wAnM/ElA==}
-    engines: {node: '>=18.0.0'}
 
   why-is-node-running@3.2.1:
     resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
@@ -3088,15 +3066,6 @@ snapshots:
       '@wasm-audio-decoders/common': 9.0.7
     optional: true
 
-  '@whisper-cpp-node/darwin-arm64@0.2.12':
-    optional: true
-
-  '@whisper-cpp-node/win32-ia32@0.2.7':
-    optional: true
-
-  '@whisper-cpp-node/win32-x64@0.2.11':
-    optional: true
-
   acorn-jsx@5.3.2(acorn@8.18.0):
     dependencies:
       acorn: 8.18.0
@@ -4037,12 +4006,6 @@ snapshots:
   which@2.0.2:
     dependencies:
       isexe: 2.0.0
-
-  whisper-cpp-node@0.2.12:
-    optionalDependencies:
-      '@whisper-cpp-node/darwin-arm64': 0.2.12
-      '@whisper-cpp-node/win32-ia32': 0.2.7
-      '@whisper-cpp-node/win32-x64': 0.2.11
 
   why-is-node-running@3.2.1: {}
 

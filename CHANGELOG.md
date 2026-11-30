@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.17.1] - 2026-11-30
+
+### Changed
+- **sherpa-onnx integrated directly**: audio transcription no longer shells out to `~/.pi/agent/voice-transcription/transcribe.sh`. The extension invokes `sherpa-onnx-offline` itself (`~/sherpa-onnx/build/bin/`, NeMo Parakeet TDT int8 models under `~/.config/telepi/`), so the Telegram-specific instant-reply logic in that script is bypassed for WhatsApp audio.
+
+### Removed
+- **Whisper entirely**: the dead `whisper-cpp-node` dependency, the orphan `whisper-cpp-audio.transcriber.ts` module, the legacy `whisper` CLI fallback, and related i18n entries. When the sherpa-onnx binary is missing, a clear error string is shown instead of a whisper attempt.
+- Leftover `src/services/audio.service.ts.bak` backup file.
+
+# Changelog
+
 ## [1.17.0] - 2026-11-30
 
 ### Added

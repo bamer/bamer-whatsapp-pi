@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-pi",
-  "version": "1.17.0",
+  "version": "1.17.1",
   "type": "module",
   "description": "WhatsApp integration extension for Pi",
   "main": "whatsapp-pi.ts",
@@ -36,8 +36,7 @@
     "@llamaindex/liteparse": "^2.21.4",
     "baileys": "^7.0.0-rc14",
     "pino": "^10.4.0",
-    "qrcode-terminal": "^0.12.0",
-    "whisper-cpp-node": "^0.2.12"
+    "qrcode-terminal": "^0.12.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-tui": "*",
