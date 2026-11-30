@@ -18,6 +18,7 @@ Pi is a powerful agentic AI coding assistant that operates in your terminal. Thi
 - **Allowed Groups**: groups whose messages are displayed with their timestamp and kept for history/reports, **without triggering an assistant turn**
 - **Reply-enabled Groups**: the only groups whose messages trigger an assistant turn and can receive automatic replies
 - **Recents & History**: Browse recent conversations, inspect full message history, and reply from message detail view
+- **Optional read receipts**: choose in `/whatsapp` → **Settings** whether incoming messages are marked as read (enabled by default); history and replies work independently of this preference
 - **Reliable Messaging**: Queue-based message sending with retry logic
 - **TUI Integration**: Menu-driven interface for managing connections, contacts, and recent chats
 - **Group-Only Mode**: Bind the agent to a single WhatsApp group with `--whatsapp-group`

@@ -67,6 +67,8 @@ export function makeEnv(overrides: Record<string, any> = {}): MenuEnv {
 			getAutoConnect: vi.fn().mockReturnValue(false),
 			getFooterMode: vi.fn().mockReturnValue("full"),
 			setAutoConnect: vi.fn().mockResolvedValue(undefined),
+			getMarkIncomingAsRead: vi.fn().mockReturnValue(true),
+			setMarkIncomingAsRead: vi.fn().mockResolvedValue(undefined),
 			getAssistantName: vi.fn().mockReturnValue('Agent Pi'),
 			setAssistantName: vi.fn().mockResolvedValue(undefined),
 			getAgentSignature: vi.fn().mockReturnValue('π'),

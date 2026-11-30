@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.17.0] - 2026-11-30
+
+### Added
+- **Read-receipt preference**: `/whatsapp` → **Settings** now exposes **Mark incoming messages as read: Yes/No**. Enabled by default to preserve existing behavior; when disabled, incoming messages are still displayed and recorded but never marked as read by the extension. The preference persists across restarts and is protected against stale concurrent-session writes.
+
+
 ## [1.16.0] - 2026-11-22
 
 ### Added

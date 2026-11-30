@@ -6,6 +6,7 @@ export async function manageSettings(ctx: ExtensionCommandContext, env: MenuEnv)
 	const { sessionManager, whatsappService } = env;
 	const brandVisibility = sessionManager.getBrandVisibility();
 	const autoConnect = sessionManager.getAutoConnect();
+	const markIncomingAsRead = sessionManager.getMarkIncomingAsRead();
 	const footerMode = sessionManager.getFooterMode();
 	const assistantName = sessionManager.getAssistantName();
 	const agentSignature = sessionManager.getAgentSignature();
@@ -20,6 +21,9 @@ export async function manageSettings(ctx: ExtensionCommandContext, env: MenuEnv)
 		autoConnect ?
 			t("menu.settings.autoConnectYes")
 		:	t("menu.settings.autoConnectNo");
+	const markIncomingAsReadLabel = markIncomingAsRead ?
+		t("menu.settings.markIncomingAsReadYes")
+	:	t("menu.settings.markIncomingAsReadNo");
 	const footerModeLabel =
 		footerMode === "compact" ?
 			t("menu.settings.footerModeCompact")
@@ -32,6 +36,7 @@ export async function manageSettings(ctx: ExtensionCommandContext, env: MenuEnv)
 	const options = [
 		brandVisibilityLabel,
 		autoConnectLabel,
+		markIncomingAsReadLabel,
 		footerModeLabel,
 		assistantNameLabel,
 		agentSignatureLabel,
@@ -62,6 +67,17 @@ export async function manageSettings(ctx: ExtensionCommandContext, env: MenuEnv)
 		await sessionManager.setAutoConnect(newValue);
 		ctx.ui.notify(
 			t("menu.settings.autoConnectSet", { value: newValue ? "Yes" : "No" }),
+			"info",
+		);
+		await manageSettings(ctx, env);
+		return;
+	}
+
+	if (choice === markIncomingAsReadLabel) {
+		const newValue = !markIncomingAsRead;
+		await sessionManager.setMarkIncomingAsRead(newValue);
+		ctx.ui.notify(
+			t("menu.settings.markIncomingAsReadSet", { value: newValue ? "Yes" : "No" }),
 			"info",
 		);
 		await manageSettings(ctx, env);

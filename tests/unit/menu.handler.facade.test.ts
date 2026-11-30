@@ -185,6 +185,8 @@ describe('MenuHandler facade — domain dispatch', () => {
             getAutoConnect: vi.fn().mockReturnValue(false),
         getFooterMode: vi.fn().mockReturnValue("full"),
             setAutoConnect: vi.fn(),
+            getMarkIncomingAsRead: vi.fn().mockReturnValue(true),
+            setMarkIncomingAsRead: vi.fn(),
             getAssistantName: vi.fn().mockReturnValue('Agent Pi'),
             setAssistantName: vi.fn(),
             getAgentSignature: vi.fn().mockReturnValue(''),

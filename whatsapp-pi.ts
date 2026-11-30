@@ -507,8 +507,8 @@ export default function (pi: ExtensionAPI) {
 		const sender = remoteJid?.split("@")[0] || "unknown";
 		const pushName = msg.pushName || "WhatsApp User";
 
-		// Mark as read immediately; typing is enabled only for reply-enabled chats.
-		if (remoteJid && msg.key.id) {
+		// Preserve the read-receipt preference; typing is enabled only for reply-enabled chats.
+		if (sessionManager.getMarkIncomingAsRead?.() !== false && remoteJid && msg.key.id) {
 			whatsappService.markRead(remoteJid, msg.key.id, msg.key.fromMe);
 		}
 

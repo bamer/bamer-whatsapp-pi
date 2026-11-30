@@ -81,6 +81,8 @@ export class SessionManager {
     private logMaxSizeMB = 5;
     private logRetentionDays = 7;
     private footerMode: 'full' | 'compact' = 'full';
+    private markIncomingAsRead = true;
+    private markIncomingAsReadDirty = false;
 
     getFooterMode(): 'full' | 'compact' {
         return this.footerMode;
@@ -172,6 +174,8 @@ export class SessionManager {
             this.logMaxSizeMB = config.logMaxSizeMB || 5;
             this.logRetentionDays = config.logRetentionDays || 7;
             this.footerMode = config.footerMode === 'compact' ? 'compact' : 'full';
+            this.markIncomingAsRead = config.markIncomingAsRead !== false;
+            this.markIncomingAsReadDirty = false;
 
             if (recovered || migrateReplyGroups) {
                 await this.saveConfig();
@@ -242,6 +246,7 @@ export class SessionManager {
             // Preserve external updateList changes by reading current config
             let externalUpdateList: Contact[] = [];
             let diskReplyGroups: Contact[] | undefined;
+            let diskMarkIncomingAsRead: boolean | undefined;
             try {
                 const data = await readFile(this.configPath, 'utf-8');
                 const config = JSON.parse(data);
@@ -249,6 +254,7 @@ export class SessionManager {
                 diskReplyGroups = Array.isArray(config.replyGroups)
                     ? (config.replyGroups || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[]
                     : undefined;
+                diskMarkIncomingAsRead = typeof config.markIncomingAsRead === 'boolean' ? config.markIncomingAsRead : undefined;
             } catch {
                 // Ignore read errors, use in-memory list
             }
@@ -313,7 +319,8 @@ export class SessionManager {
                 agentSignature: this.agentSignature,
                 logMaxSizeMB: this.logMaxSizeMB,
                 logRetentionDays: this.logRetentionDays,
-                footerMode: this.footerMode
+                footerMode: this.footerMode,
+                markIncomingAsRead: this.markIncomingAsReadDirty ? this.markIncomingAsRead : (diskMarkIncomingAsRead ?? this.markIncomingAsRead)
             };
             await mkdir(this.storagePaths.root, { recursive: true });
             const serialized = JSON.stringify(config, null, 2);
@@ -330,6 +337,7 @@ export class SessionManager {
             fileLog(t('session.manager.failedSaveConfig') + ' ' + error);
         }
         this.replyGroupsDirty = false;
+        this.markIncomingAsReadDirty = false;
         // Validate after save
         this.validateAndDeduplicateContacts();
     }
@@ -643,6 +651,16 @@ export class SessionManager {
 
     async setAutoConnect(value: boolean) {
         this.autoConnect = value;
+        await this.saveConfig();
+    }
+
+    getMarkIncomingAsRead(): boolean {
+        return this.markIncomingAsRead;
+    }
+
+    async setMarkIncomingAsRead(value: boolean) {
+        this.markIncomingAsRead = value;
+        this.markIncomingAsReadDirty = true;
         await this.saveConfig();
     }
 

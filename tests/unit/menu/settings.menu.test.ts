@@ -37,6 +37,17 @@ describe('settings.menu', () => {
 		);
 	});
 
+	it('toggles incoming read receipts', async () => {
+		const ctx = makeCtx({ selects: [t('menu.settings.markIncomingAsReadYes')] });
+
+		await manageSettings(ctx as any, env);
+
+		expect(env.sessionManager.setMarkIncomingAsRead).toHaveBeenCalledWith(false);
+		expect(ctx.ui.notify).toHaveBeenCalledWith(
+			t('menu.settings.markIncomingAsReadSet', { value: 'No' }), 'info'
+		);
+	});
+
 	it('sets the assistant name', async () => {
 		const ctx = makeCtx({
 			selects: [`${t('menu.settings.assistantName')}: Agent Pi`],

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
         isReplyEnabledGroup: vi.fn().mockReturnValue(true),
         getUpdateList: vi.fn().mockReturnValue([]),
         getAutoConnect: vi.fn().mockReturnValue(false),
+        getMarkIncomingAsRead: vi.fn().mockReturnValue(true),
         getFooterMode: vi.fn().mockReturnValue("full"),
         isAllowedUpdateTarget: vi.fn().mockResolvedValue(true),
         setGroupJidForAuth: vi.fn(),
@@ -227,6 +228,15 @@ describe('whatsapp-pi — message callback & session events', () => {
         expect(sent).toContain('couleur du ciel ?');
         expect(mocks.whatsappService.markRead).toHaveBeenCalled();
         expect(mocks.whatsappService.sendPresence).toHaveBeenCalledWith(expect.anything(), 'composing');
+    });
+
+    it('does not mark incoming messages as read when the preference is disabled', async () => {
+        mocks.sessionManager.getMarkIncomingAsRead.mockReturnValue(false);
+
+        await messageCallback!(dm('sans accusé de lecture'));
+
+        expect(mocks.whatsappService.markRead).not.toHaveBeenCalled();
+        expect(pi.sendUserMessage).toHaveBeenCalled();
     });
 
     it('formats fromMe messages as "sent to <looked-up name>"', async () => {

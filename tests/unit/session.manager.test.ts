@@ -330,6 +330,31 @@ describe('SessionManager — reply-enabled groups', () => {
         expect(sessionManager.getReplyGroups()).toEqual([]);
     });
 
+    it('persists the incoming read-receipt preference across reloads', async () => {
+        await sessionManager.ensureInitialized();
+        expect(sessionManager.getMarkIncomingAsRead()).toBe(true);
+
+        await sessionManager.setMarkIncomingAsRead(false);
+
+        const saved = JSON.parse(await readFile(join(dataDir, 'config.json'), 'utf-8'));
+        expect(saved.markIncomingAsRead).toBe(false);
+        const reloaded = new SessionManager(dataDir);
+        await reloaded.ensureInitialized();
+        expect(reloaded.getMarkIncomingAsRead()).toBe(false);
+    });
+
+    it('does not let a stale session overwrite the read-receipt preference', async () => {
+        const stale = new SessionManager(dataDir);
+        await stale.ensureInitialized();
+        await sessionManager.ensureInitialized();
+
+        await sessionManager.setMarkIncomingAsRead(false);
+        await stale.setAutoConnect(true);
+
+        const saved = JSON.parse(await readFile(join(dataDir, 'config.json'), 'utf-8'));
+        expect(saved.markIncomingAsRead).toBe(false);
+    });
+
     it('adds and removes a reply-enabled group in memory and on disk', async () => {
         const groupJid = '120363409409770410@g.us';
         await sessionManager.ensureInitialized();
