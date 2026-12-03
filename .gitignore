@@ -28,3 +28,7 @@ package-lock.json
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# local tool caches (regenerable)
+/.cache/
+/.graph/
