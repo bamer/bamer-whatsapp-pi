@@ -3,6 +3,7 @@ import type { MenuEnv } from '../../../src/ui/menu/menu-context.js';
 
 export type SelectChoice = string | ((title: string, options: string[]) => string);
 
+
 export function makeCtx(choices: {
 	selects?: SelectChoice[];
 	inputs?: (string | undefined)[];
@@ -16,24 +17,43 @@ export function makeCtx(choices: {
 	return {
 		ui: {
 			select: vi.fn(async (title: string, options: string[]) => {
+				// Legacy mock: menus now route through custom() (showWrappingSelect).
 				const choice = selects.shift();
 				if (typeof choice === 'function') return choice(title, options);
-				return choice ?? options[options.length - 1]; // default: last option (usually Back)
+				return choice ?? options[options.length - 1];
 			}),
 			input: vi.fn(async () => inputs.shift()),
 			confirm: vi.fn(async () => confirms.shift() ?? false),
 			notify: vi.fn(),
 			setStatus: vi.fn(),
 			custom: vi.fn(async (factory: any) => {
-				if (!('customResult' in choices)) return undefined;
 				let captured: any;
 				const done = (v: any) => { captured = v; };
-				const component = factory(null, { fg: (_r: string, s: string) => s }, null, done);
-				// Simulate immediate selection/cancel via the component callbacks.
-				if (choices.customResult === null) component.onCancel?.();
-				else if (typeof choices.customResult === 'string') {
-					component.onSelect?.({ value: choices.customResult, label: '', description: '' });
+				const component = factory(null, { fg: (_r: string, s: string) => s, bold: (t: string) => t }, null, done);
+				// Two dialog families route through custom():
+				// 1. showWrappingSelect — SelectList with handleInput only; the
+				//    choice comes from the selects queue (same as ui.select before).
+				// 2. SearchableContactList — exposes onSelect/onCancel directly.
+				if (choices.customResult === null) {
+					if (component.onCancel) component.onCancel();
+					else component.handleInput?.('\x1b');
+					return captured;
 				}
+				if (typeof choices.customResult === 'string' && component.onSelect) {
+					component.onSelect({ value: choices.customResult, label: '', description: '' });
+					return captured;
+				}
+				// Wrapping select: navigate to the queued choice and press Enter.
+				// Default (no queued choice) mirrors ui.select: last option (Back).
+				const opts: string[] = component.__options ?? [];
+				const choice = selects.shift();
+				const label = typeof choice === 'function'
+					? choice('custom-dialog', opts)
+					: (choice ?? opts[opts.length - 1]);
+				const idx = opts.indexOf(label);
+				if (idx >= 0) component.__selectIndex?.(idx);
+				else if (choice !== undefined) done(label); // unknown-but-explicit choice (legacy select semantics)
+				else component.handleInput?.('\x1b');
 				return captured;
 			})
 		}

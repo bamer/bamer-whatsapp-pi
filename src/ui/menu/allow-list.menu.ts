@@ -10,6 +10,7 @@ import {
 	sortContactsAlphabetically,
 } from "./shared.helpers.js";
 import { showConversationHistoryForContact } from "./recents.menu.js";
+import { showWrappingSelect } from "../wrapping-select.js";
 
 const printedAllowedContacts: string[] = [];
 
@@ -27,7 +28,7 @@ export async function manageAllowList(ctx: ExtensionCommandContext, env: MenuEnv
 		backLabel,
 	];
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === addNumberLabel) {
 		const num = await ctx.ui.input(t("menu.allowed.enterNumber"));
@@ -111,7 +112,7 @@ export async function manageAllowedContact(
 	}
 	options.push(setLanguagesLabel, removeNumberLabel, backLabel);
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === addSendNumberLabel) {
 		const input = await ctx.ui.input(

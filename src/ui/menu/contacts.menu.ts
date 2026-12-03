@@ -5,6 +5,7 @@ import { fileLog } from "../../services/storage-path.js";
 import { SearchableContactList } from "../searchable-list.js";
 import type { MenuEnv } from "./menu-context.js";
 import { showProfilePhoto } from "./photo.helper.js";
+import { showWrappingSelect } from "../wrapping-select.js";
 
 export async function manageContactsList(ctx: ExtensionCommandContext, env: MenuEnv) {
 	const contactsService = env.whatsappService.getContactsService();
@@ -27,7 +28,7 @@ export async function manageContactsList(ctx: ExtensionCommandContext, env: Menu
 		t("menu.contacts.filterAll", { count: totalCount }),
 		t("menu.root.back"),
 	];
-	const filterChoice = await ctx.ui.select(filterTitle, filterOptions);
+	const filterChoice = await showWrappingSelect(ctx.ui, filterTitle, filterOptions);
 	fileLog(`[Menu] contacts filter choice: ${filterChoice}`);
 	if (!filterChoice || filterChoice === t("menu.root.back")) {
 		await env.openRootMenu(ctx);
@@ -94,7 +95,7 @@ export async function manageContactDetail(ctx: ExtensionCommandContext, env: Men
 	ctx.ui.notify([title, ...lines].join("\n"), "info");
 
 	const options = [fetchPhotoLabel, backLabel];
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === fetchPhotoLabel) {
 		await showProfilePhoto(ctx, env, contact.id, displayName);

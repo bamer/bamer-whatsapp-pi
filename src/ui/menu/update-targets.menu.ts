@@ -5,6 +5,7 @@ import { validatePhoneNumber } from "../../models/whatsapp.types.js";
 import { fileLog } from "../../services/storage-path.js";
 import type { MenuEnv } from "./menu-context.js";
 import { formatUpdateTargetOption, sortContactsAlphabetically } from "./shared.helpers.js";
+import { showWrappingSelect } from "../wrapping-select.js";
 
 export async function manageUpdateList(ctx: ExtensionCommandContext, env: MenuEnv) {
 	const list = sortContactsAlphabetically(
@@ -20,7 +21,7 @@ export async function manageUpdateList(ctx: ExtensionCommandContext, env: MenuEn
 		backLabel,
 	];
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === addNumberLabel) {
 		const num = await ctx.ui.input(t("menu.updateTargets.enterNumber"));
@@ -70,7 +71,7 @@ export async function manageUpdateTarget(
 	}
 	options.push(removeNumberLabel, backLabel);
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === printNumberLabel) {
 		printUpdateTarget(ctx, contact.number);

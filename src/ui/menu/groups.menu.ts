@@ -10,6 +10,7 @@ import {
 	sendPromptedMenuMessage,
 	sortContactsAlphabetically,
 } from "./shared.helpers.js";
+import { showWrappingSelect } from "../wrapping-select.js";
 
 const printedAllowedGroups: string[] = [];
 
@@ -27,7 +28,7 @@ export async function manageAllowedGroups(ctx: ExtensionCommandContext, env: Men
 		backLabel,
 	];
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === addGroupLabel) {
 		const groupJid = await ctx.ui.input(t("menu.allowedGroups.enterGroup"));
@@ -83,7 +84,7 @@ export async function manageAllowedGroup(
 	}
 	options.push(removeGroupLabel, backLabel);
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === sendMessageLabel) {
 		await sendPromptedMenuMessage(ctx, env, {

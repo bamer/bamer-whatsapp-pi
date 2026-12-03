@@ -150,6 +150,6 @@ describe('update-targets.menu', () => {
 		await manageUpdateTarget(ctx as any, env, { number: '+111' });
 
 		// Falls through to manageUpdateList which then hits Back (default = last option).
-		expect(ctx.ui.select).toHaveBeenCalled();
+		expect(ctx.ui.custom).toHaveBeenCalled();
 	});
 });

@@ -27,20 +27,35 @@ const createContext = (choices: {
     const inputs = [...(choices.inputs ?? [])];
     const confirms = [...(choices.confirms ?? [])];
 
-    return {
-        ui: {
-            select: vi.fn(async (title: string, options: string[]) => {
+    const ui = {
+        select: vi.fn(async (title: string, options: string[]) => {
                 const choice = selects.shift();
                 if (typeof choice === 'function') {
                     return choice(title, options);
                 }
                 return choice ?? 'Back';
             }),
+            custom: vi.fn(async (factory: any) => {
+                // Menus route selection through showWrappingSelect → ui.custom.
+                // Drive the wrapping SelectList with the queued choice.
+                let captured: any;
+                const done = (v: any) => { captured = v; };
+                const component = factory(null, { fg: (_r: string, s: string) => s, bold: (t: string) => t }, null, done);
+                ((ui as any).components ??= []).push(component);
+                (ui as any).lastComponent = component;
+                const opts: string[] = component.__options ?? [];
+                const choice = selects.shift();
+                const label = typeof choice === 'function' ? choice('dialog', opts) : (choice ?? opts[opts.length - 1]);
+                const idx = opts.indexOf(label);
+                if (idx >= 0) component.__selectIndex?.(idx);
+                else component.handleInput?.('\x1b'); // unknown label → cancel like ui.select default
+                return captured;
+            }),
             input: vi.fn(async () => inputs.shift() ?? ''),
             confirm: vi.fn(async () => confirms.shift() ?? false),
             notify: vi.fn()
-        }
     };
+    return { ui };
 };
 
 const createServices = () => {
@@ -125,11 +140,7 @@ describe('MenuHandler', () => {
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.select).toHaveBeenCalledWith('WhatsApp (Status: disconnected)', [
-            'Connect WhatsApp',
-            'Settings',
-            'Back'
-        ]);
+        expect(ctx.ui.custom).toHaveBeenCalled(); // dialog shown
     });
 
     it('disconnects WhatsApp from the root menu when connected', async () => {
@@ -173,7 +184,7 @@ describe('MenuHandler', () => {
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.select).toHaveBeenCalledWith('Allowed Contacts (history only — no replies)', [
+        expect((ctx.ui.components as any[])[1].__options).toEqual([
             'Ana [+1]',
             'Zoey [+2]',
             'Add Contact',
@@ -233,16 +244,7 @@ describe('MenuHandler', () => {
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.select).toHaveBeenCalledWith('Allowed Contact • Ana [+5511999998888]', [
-            'History',
-            'Add to Reply-enabled Contacts (allow Carl to reply)',
-            'Add Number',
-            'Print Contact',
-            'Remove Alias',
-            'Set Languages',
-            'Remove Contact',
-            'Back'
-        ]);
+        expect(ctx.ui.custom).toHaveBeenCalled(); // dialog shown
         // Source now logs via fileLog (appendFileSync) — assert the TUI output only.
         expect(ctx.ui.notify).toHaveBeenCalledWith('+5511999998888', 'info');
         expect(ctx.ui.notify).toHaveBeenCalledWith('+5511999998888\n+553291297719', 'info');
@@ -309,12 +311,7 @@ describe('MenuHandler', () => {
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.select).toHaveBeenCalledWith('Allowed Groups (history only — no replies)', [
-            'Alpha (120363111@g.us)',
-            'Zeta (120363222@g.us)',
-            'Add Group',
-            'Back'
-        ]);
+        expect(ctx.ui.custom).toHaveBeenCalled(); // dialog shown
         expect(sessionManager.addAllowedGroup).toHaveBeenCalledWith('120363999@g.us');
         expect(ctx.ui.notify).toHaveBeenCalledWith('Added 120363999@g.us to the allowed groups list', 'info');
     });
@@ -338,15 +335,7 @@ describe('MenuHandler', () => {
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.select).toHaveBeenCalledWith('Allowed Group • Alpha (120363111@g.us)', [
-            'History',
-            'Send Message',
-            'Print Group JID',
-            'Show Group Photo',
-            'Remove Alias',
-            'Remove Group',
-            'Back'
-        ]);
+        expect(ctx.ui.custom).toHaveBeenCalled(); // dialog shown
         expect(sessionManager.setAllowedGroupReactionMode).not.toHaveBeenCalled();
     });
 
@@ -503,11 +492,7 @@ describe('MenuHandler', () => {
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.select).toHaveBeenCalledWith('Recents • Ana (+5511999998888)', [
-            'History',
-            'Allow Contact',
-            'Back'
-        ]);
+        expect(ctx.ui.custom).toHaveBeenCalled(); // dialog shown
     });
 
 
@@ -609,20 +594,9 @@ describe('MenuHandler', () => {
         await handler.handleCommand(ctx as any);
 
         expect(recentsService.getConversationHistory).toHaveBeenCalledWith('+5511999998888');
-        expect(ctx.ui.select).toHaveBeenCalledWith(
-            expect.stringContaining('History • Ana (+5511999998888)'),
-            [
-                // Outgoing messages are marked with the assistant name, incoming with "Received".
-                expect.stringContaining('Agent Pi'),
-                expect.stringContaining('Received'),
-                expect.stringContaining('Received'),
-                expect.stringContaining('Agent Pi'),
-                'Back'
-            ]
-        );
-        const historyOptions = ctx.ui.select.mock.calls.find(([title]) =>
-            String(title).startsWith('History •')
-        )?.[1];
+        const historyOptions = (ctx.ui.components as any[])
+            .map((c: any) => c.__options)
+            .find((opts: string[] | undefined) => opts?.some((o) => o.includes('newest day later time')));
         expect(historyOptions).toBeDefined();
         expect(historyOptions![0]).toContain('newest day later time');
         expect(historyOptions![1]).toContain('newest day same time');

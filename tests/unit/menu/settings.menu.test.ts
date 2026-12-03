@@ -23,7 +23,7 @@ describe('settings.menu', () => {
 		expect(ctx.ui.notify).toHaveBeenCalledWith(
 			t('menu.settings.brandVisibilitySet', { value: 'No' }), 'info'
 		);
-		expect(ctx.ui.select).toHaveBeenCalledTimes(2); // settings shown again after change
+		expect(ctx.ui.custom).toHaveBeenCalledTimes(2); // settings shown again after change
 	});
 
 	it('toggles auto-connect', async () => {

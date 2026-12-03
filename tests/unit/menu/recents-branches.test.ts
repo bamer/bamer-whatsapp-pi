@@ -31,7 +31,7 @@ describe('recents.menu — remaining branches', () => {
 
         await manageRecents(ctx as any, env);
 
-        expect(ctx.ui.select).toHaveBeenCalledTimes(1);
+        expect(ctx.ui.custom).toHaveBeenCalledTimes(1);
         expect(env.openRootMenu).not.toHaveBeenCalled();
     });
 
@@ -54,7 +54,7 @@ describe('recents.menu — remaining branches', () => {
         await manageRecents(ctx as any, env);
 
         // Page 0 has no Previous option; the flow still terminates via Back.
-        expect(ctx.ui.select).toHaveBeenCalled();
+        expect(ctx.ui.custom).toHaveBeenCalled();
     });
 
     describe('manageRecentConversation — allow/update/alias branches', () => {

@@ -113,9 +113,7 @@ describe('menu pagination', () => {
 
         const history = [makeMsg(1, Date.now())];
         (env.recentsService.getConversationHistory as any).mockResolvedValue(history);
-        const ctx = makeCtx({ selects: ['Back'] });
-        // First select must pick the single history option.
-        ctx.ui.select.mockImplementationOnce(async (_t: string, options: string[]) => options[0]);
+        const ctx = makeCtx({ selects: [(_t: string, options: string[]) => options[0], 'Back'] });
 
         await showConversationHistoryForContact(ctx as any, env, '+5511999998888', 'Ana');
 

@@ -1,6 +1,7 @@
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { t } from "../../i18n.js";
 import type { MenuEnv } from "./menu-context.js";
+import { showWrappingSelect } from "../wrapping-select.js";
 
 export async function manageSettings(ctx: ExtensionCommandContext, env: MenuEnv) {
 	const { sessionManager, whatsappService } = env;
@@ -47,7 +48,7 @@ export async function manageSettings(ctx: ExtensionCommandContext, env: MenuEnv)
 		backLabel,
 	];
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === brandVisibilityLabel) {
 		const newValue = !brandVisibility;

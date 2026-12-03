@@ -13,6 +13,7 @@ import {
 	resolveHistorySelection,
 	sortHistoryByMostRecent,
 } from "./shared.helpers.js";
+import { showWrappingSelect } from "../wrapping-select.js";
 
 export async function manageRecents(ctx: ExtensionCommandContext, env: MenuEnv) {
 	const recentConversations =
@@ -40,7 +41,7 @@ export async function manageRecents(ctx: ExtensionCommandContext, env: MenuEnv) 
 			backLabel,
 		];
 
-		const choice = await ctx.ui.select(title, options);
+		const choice = await showWrappingSelect(ctx.ui, title, options);
 		if (!choice || choice === backLabel) {
 			await env.openRootMenu(ctx);
 			return;
@@ -108,7 +109,7 @@ export async function manageRecentConversation(
 
 	options.push(backLabel);
 
-	const choice = await ctx.ui.select(title, options);
+	const choice = await showWrappingSelect(ctx.ui, title, options);
 
 	if (choice === allowContactLabel) {
 		if (
@@ -253,7 +254,7 @@ export async function showConversationHistoryForContact(
 		const start = page * pageSize;
 		const pageHistory = sortedHistory.slice(start, start + pageSize);
 		const historyOptions = buildHistoryOptions(env.sessionManager, pageHistory);
-		const choice = await ctx.ui.select(
+		const choice = await showWrappingSelect(ctx.ui, 
 			t("menu.recents.history.title", { displayName }),
 			[
 				...historyOptions.map((option) => option.label),

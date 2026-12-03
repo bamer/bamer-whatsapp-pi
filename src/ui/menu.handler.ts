@@ -15,6 +15,7 @@ import type { MenuEnv } from "./menu/menu-context.js";
 import { manageRecents } from "./menu/recents.menu.js";
 import { manageSettings } from "./menu/settings.menu.js";
 import { manageUpdateList } from "./menu/update-targets.menu.js";
+import { showWrappingSelect } from "./wrapping-select.js";
 
 /**
  * Facade for the WhatsApp extension menus.
@@ -66,7 +67,7 @@ export class MenuHandler {
 		options.push(settingsLabel);
 		options.push(backLabel);
 
-		const choice = await ctx.ui.select(title, options);
+		const choice = await showWrappingSelect(ctx.ui, title, options);
 
 		switch (choice) {
 			case connectWhatsAppLabel:

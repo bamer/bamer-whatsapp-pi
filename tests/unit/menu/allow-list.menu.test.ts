@@ -193,7 +193,7 @@ describe('allow-list.menu — remaining branches', () => {
         await manageAllowList(ctx as any, env);
 
         // Unknown choice loops back into the list; second pass hits Back.
-        expect(ctx.ui.select).toHaveBeenCalledTimes(2);
+        expect(ctx.ui.custom).toHaveBeenCalledTimes(2);
         expect(env.openRootMenu).toHaveBeenCalledTimes(1);
     });
 

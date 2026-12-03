@@ -34,18 +34,31 @@ const makeEnv = () => {
 
 const makeCtx = (selects: any[]) => {
     const queue = [...selects];
-    return {
-        ui: {
-            select: vi.fn(async (_t: string, options: string[]) => {
-                const c = queue.shift();
-                if (typeof c === 'function') return c(_t, options);
-                return c ?? options[options.length - 1];
-            }),
-            confirm: vi.fn(async () => true),
-            input: vi.fn(async () => ''),
-            notify: vi.fn()
-        }
+    const ui: any = {
+        components: [],
+        select: vi.fn(async (_t: string, options: string[]) => {
+            const c = queue.shift();
+            if (typeof c === 'function') return c(_t, options);
+            return c ?? options[options.length - 1];
+        }),
+        custom: vi.fn(async (factory: any) => {
+            let captured: any;
+            const done = (v: any) => { captured = v; };
+            const component = factory(null, { fg: (_r: string, s: string) => s, bold: (t: string) => t }, null, done);
+            (ui as any).components.push(component);
+            const opts: string[] = component.__options ?? [];
+            const c = queue.shift();
+            const label = typeof c === 'function' ? c('dialog', opts) : (c ?? opts[opts.length - 1]);
+            const idx = opts.indexOf(label);
+            if (idx >= 0) component.__selectIndex?.(idx);
+            else component.handleInput?.('\x1b');
+            return captured;
+        }),
+        confirm: vi.fn(async () => true),
+        input: vi.fn(async () => ''),
+        notify: vi.fn()
     };
+    return { ui };
 };
 
 describe('MenuHandler facade — root dispatch branches', () => {
@@ -54,14 +67,16 @@ describe('MenuHandler facade — root dispatch branches', () => {
         vi.clearAllMocks();
     });
 
-    it('connect: shows alreadyConnected when status is connected', async () => {
+    it('connect: hides the Connect option from the root menu when already connected', async () => {
         const { whatsappService, sessionManager, recentsService } = makeEnv();
         const handler = new MenuHandler({} as any, whatsappService as any, sessionManager as any, recentsService as any);
-        const ctx = makeCtx([t('menu.root.connectWhatsApp')]);
+        const ctx = makeCtx([t('menu.root.back')]);
 
         await handler.handleCommand(ctx as any);
 
-        expect(ctx.ui.notify).toHaveBeenCalledWith(t('menu.root.alreadyConnected'), 'info');
+        // The Connect option only appears when disconnected — selecting it
+        // while connected is unreachable through the wrapping menu.
+        expect(ctx.ui.components[0].__options).not.toContain(t('menu.root.connectWhatsApp'));
         expect(whatsappService.start).not.toHaveBeenCalled();
     });
 
@@ -80,16 +95,16 @@ describe('MenuHandler facade — root dispatch branches', () => {
         expect(ctx.ui.notify).toHaveBeenCalledWith(t('menu.root.pairingStarted'), 'info');
     });
 
-    it('disconnect without connection reports alreadyDisconnected', async () => {
+    it('disconnect: hides the Disconnect option from the root menu when disconnected', async () => {
         const { whatsappService, sessionManager, recentsService } = makeEnv();
         whatsappService.getEffectiveStatus.mockReturnValue('disconnected');
         const handler = new MenuHandler({} as any, whatsappService as any, sessionManager as any, recentsService as any);
-        const ctx = makeCtx([t('menu.root.disconnectWhatsApp')]);
+        const ctx = makeCtx([t('menu.root.back')]);
 
         await handler.handleCommand(ctx as any);
 
+        expect(ctx.ui.components[0].__options).not.toContain(t('menu.root.disconnectWhatsApp'));
         expect(whatsappService.stop).not.toHaveBeenCalled();
-        expect(ctx.ui.notify).toHaveBeenCalledWith(t('menu.root.alreadyDisconnected'), 'info');
     });
 
     it('disconnect stops the service and warns', async () => {
@@ -208,6 +223,15 @@ describe('MenuHandler facade — domain dispatch', () => {
     const makeCtx = () => ({
         ui: {
             select: vi.fn(async (_t: string, options: string[]) => options[0]),
+            custom: vi.fn(async (factory: any) => {
+                // Menus route through showWrappingSelect → ui.custom.
+                // Select the first option (matches the old select-mock behavior).
+                let captured: any;
+                const done = (v: any) => { captured = v; };
+                const component = factory(null, { fg: (_r: string, s: string) => s, bold: (t: string) => t }, null, done);
+                component.__selectIndex?.(0);
+                return captured;
+            }),
             confirm: vi.fn(async () => false),
             input: vi.fn(async () => undefined),
             notify: vi.fn()

@@ -3,13 +3,14 @@ import { t } from "../../i18n.js";
 import { SessionManager, type Contact } from "../../services/session.manager.js";
 import type { MenuEnv } from "./menu-context.js";
 import { formatAllowedGroupOption, sortContactsAlphabetically } from "./shared.helpers.js";
+import { showWrappingSelect } from "../wrapping-select.js";
 
 export async function manageReplyGroups(ctx: ExtensionCommandContext, env: MenuEnv) {
 	const list = sortContactsAlphabetically(env.sessionManager.getReplyGroups());
 	ctx.ui.notify(t("menu.replyGroups.explanation"), "info");
 	const addGroupLabel = t("menu.replyGroups.addGroup");
 	const backLabel = t("menu.root.back");
-	const choice = await ctx.ui.select(t("menu.replyGroups.title"), [
+	const choice = await showWrappingSelect(ctx.ui, t("menu.replyGroups.title"), [
 		...list.map(formatAllowedGroupOption),
 		addGroupLabel,
 		backLabel,
@@ -49,7 +50,7 @@ async function manageReplyGroup(ctx: ExtensionCommandContext, env: MenuEnv, grou
 	const displayName = formatAllowedGroupOption(group);
 	const removeLabel = t("menu.replyGroups.removeGroup");
 	const backLabel = t("menu.replyGroups.back");
-	const choice = await ctx.ui.select(t("menu.replyGroups.target.title", { displayName }), [
+	const choice = await showWrappingSelect(ctx.ui, t("menu.replyGroups.target.title", { displayName }), [
 		removeLabel,
 		backLabel,
 	]);

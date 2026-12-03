@@ -227,7 +227,7 @@ describe('MenuHandler — recents grouping helpers', () => {
 
             const mockCtx = {
                 ui: {
-                    select: vi.fn()
+                    custom: vi.fn()
                         .mockResolvedValueOnce(allowLabel)
                         .mockResolvedValueOnce(backLabel),
                     notify: vi.fn()
