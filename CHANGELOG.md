@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.17.3] - 2026-12-03
+
+### Changed
+- **Version bump after the connection-status fix**: releases the v1.17.2 spectator-session fix (restore via `markStatusUnowned()`, owner-only `status` writes via `statusDirty`, `everConnected` guard in `stop()`) as a clean versioned package.
+
 ## [1.17.2] - 2026-12-03
 
 ### Fixed
