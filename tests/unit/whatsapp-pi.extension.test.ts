@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => {
         ensureInitialized: vi.fn().mockResolvedValue(undefined),
         isRegistered: vi.fn().mockResolvedValue(false),
         setStatus: vi.fn().mockResolvedValue(undefined),
+        markStatusUnowned: vi.fn(),
         addNumber: vi.fn().mockResolvedValue(undefined),
         addAllowedGroup: vi.fn().mockResolvedValue(undefined),
         getStatus: vi.fn().mockReturnValue('connected'),
@@ -243,7 +244,10 @@ describe('whatsapp-pi extension', () => {
         expect(ctx.ui.setStatus).toHaveBeenCalledWith('whatsapp', '| WhatsApp: Disconnected');
         expect(mocks.sessionManager.ensureInitialized).toHaveBeenCalledOnce();
         expect(mocks.recentsService.ensureInitialized).toHaveBeenCalledOnce();
-        expect(mocks.sessionManager.setStatus).toHaveBeenCalledWith('disconnected');
+        // Restore is display-only: no ownership write that would clobber
+        // the connection status held by another live pi instance.
+        expect(mocks.sessionManager.markStatusUnowned).toHaveBeenCalledWith('disconnected');
+        expect(mocks.sessionManager.setStatus).not.toHaveBeenCalledWith('disconnected');
         expect(mocks.sessionManager.addNumber).toHaveBeenCalledWith('+5511999998888', 'Ana');
         expect(mocks.whatsappService.setIncomingMessageRecorder).toHaveBeenCalledOnce();
         expect(pi.exec).not.toHaveBeenCalled();
@@ -269,7 +273,7 @@ describe('whatsapp-pi extension', () => {
         registerExtension(pi as any);
         await pi.handlers.get('session_start')!({ reason: 'startup' }, ctx);
 
-        expect(mocks.sessionManager.setStatus).toHaveBeenCalledWith('connected');
+        expect(mocks.sessionManager.markStatusUnowned).toHaveBeenCalledWith('connected');
         expect(mocks.whatsappService.start).toHaveBeenCalledOnce();
     });
 
@@ -339,7 +343,7 @@ describe('whatsapp-pi extension', () => {
         registerExtension(pi as any);
         await pi.handlers.get('session_start')!({ reason: 'startup' }, ctx);
 
-        expect(mocks.sessionManager.setStatus).toHaveBeenCalledWith('disconnected');
+        expect(mocks.sessionManager.markStatusUnowned).toHaveBeenCalledWith('disconnected');
         expect(mocks.whatsappService.start).not.toHaveBeenCalled();
         expect(ctx.ui.notify).toHaveBeenCalledWith(
             'WhatsApp: Auto-connect requested, but no saved WhatsApp credentials were found. Use Connect WhatsApp once to scan the QR code.',

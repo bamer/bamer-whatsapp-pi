@@ -68,6 +68,12 @@ export class SessionManager {
     }
 
     private status: SessionStatus = 'logged-out';
+    // Tracks whether THIS session has real authority over the connection
+    // status (it started the socket or explicitly stopped it). A spectator
+    // session (started while another pi holds the connection) must never
+    // write its stale in-memory status back to config.json — that was
+    // overwriting 'connected' with 'disconnected' on every new session.
+    private statusDirty = false;
     private allowList: Contact[] = [];
     private allowedGroups: Contact[] = [];
     private ignoredNumbers: Contact[] = [];
@@ -162,6 +168,7 @@ export class SessionManager {
                 fileLog('[SessionManager] Contact validation warnings: ' + warnings);
             }
             this.status = config.status || 'logged-out';
+            this.statusDirty = false;
             this.hasAuthState = Boolean(config.hasAuthState);
             this.brandVisibility = config.brandVisibility !== false;
             this.openaiKey = config.openaiKey || '';
@@ -247,6 +254,7 @@ export class SessionManager {
             let externalUpdateList: Contact[] = [];
             let diskReplyGroups: Contact[] | undefined;
             let diskMarkIncomingAsRead: boolean | undefined;
+            let diskStatus: string | undefined;
             try {
                 const data = await readFile(this.configPath, 'utf-8');
                 const config = JSON.parse(data);
@@ -255,6 +263,7 @@ export class SessionManager {
                     ? (config.replyGroups || []).map(SessionManager.cleanContact).filter(Boolean) as Contact[]
                     : undefined;
                 diskMarkIncomingAsRead = typeof config.markIncomingAsRead === 'boolean' ? config.markIncomingAsRead : undefined;
+                diskStatus = typeof config.status === 'string' ? config.status : undefined;
             } catch {
                 // Ignore read errors, use in-memory list
             }
@@ -307,7 +316,9 @@ export class SessionManager {
                 ignoredNumbers: this.ignoredNumbers,
                 updateList: externalUpdateList.length > 0 ? externalUpdateList : this.updateList,
                 replyGroups: this.replyGroupsDirty ? this.replyGroups : (diskReplyGroups ?? this.replyGroups),
-                status: this.status,
+                // Only the session that owns the connection writes the status;
+                // spectators preserve the on-disk value (see statusDirty).
+                status: this.statusDirty ? this.status : (diskStatus ?? this.status),
                 hasAuthState: this.hasAuthState,
                 brandVisibility: this.brandVisibility,
                 openaiKey: this.openaiKey,
@@ -894,7 +905,21 @@ export class SessionManager {
 
     async setStatus(status: SessionStatus) {
         this.status = status;
+        // Only a session that actively changed the connection state may
+        // persist it. Spectator sessions (no socket, restore path) call
+        // markStatusUnowned() instead so saveConfig keeps the on-disk value.
+        this.statusDirty = true;
         await this.saveConfig();
+    }
+
+    /**
+     * Adopt the on-disk status without owning it: the session restores a
+     * value for display, but the connection belongs to another live pi
+     * instance (or nobody). saveConfig must not write this value back.
+     */
+    markStatusUnowned(status: SessionStatus) {
+        this.status = status;
+        this.statusDirty = false;
     }
 
     getConnectionLockPath(): string {

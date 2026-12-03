@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.2] - 2026-12-03
+
+### Fixed
+- **Spectator sessions no longer kill the live connection status**: every new pi session restored its saved WhatsApp status through `setStatus()`, flagging it dirty and writing it back to `config.json`. A session started while another pi instance held the connection wrote `disconnected` over the owner's live `connected` status — every later `send_wa_message` from any session failed with `WhatsApp not connected` until a manual reconnect. Now:
+  - the session-start restore uses the new `markStatusUnowned()` (display only, never persisted);
+  - `config.json`'s `status` is written only by sessions that own the connection (`statusDirty`, same pattern as `markIncomingAsRead`);
+  - `stop()` on a session that never reached `connection open` leaves the shared status untouched (`everConnected` guard).
+
 ## [1.17.1] - 2026-11-30
 
 ### Changed

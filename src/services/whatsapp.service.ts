@@ -164,6 +164,10 @@ export class WhatsAppService {
     private onStatusUpdate?: (status: string) => void;
     private lastRemoteJid: string | null = null;
     private qrWasShown = false;
+    /** True once THIS session reached connection 'open' at least once —
+     *  i.e. this session has owned the WhatsApp connection. Spectator
+     *  sessions stay false and never write the shared status on shutdown. */
+    private everConnected = false;
     private boundGroupJid: string | null = null;
     private groupMetadataCache: Map<string, { data: { id: string; subject: string; participants: Array<{ id: string }> }; timestamp: number }> = new Map();
     /** Real WhatsApp group names (subject) learned from groupMetadata / group events. */
@@ -675,6 +679,7 @@ export class WhatsAppService {
             fileLog(t('service.whatsapp.connectionOpened'));
         }
 
+        this.everConnected = true;
         this.isReconnecting = false;
         this.reconnectAttempts = 0;
         this.clearReconnectTimeout();
@@ -1104,7 +1109,12 @@ const messageOptions: any = { text };
 
         this.cleanupSocket();
         this.isReconnecting = false;
-        await this.sessionManager.setStatus('disconnected');
+        // A spectator session (started while another pi holds the WhatsApp
+        // connection) never owned the socket: its shutdown must not write
+        // 'disconnected' over the owner's live 'connected' status.
+        if (this.everConnected) {
+            await this.sessionManager.setStatus('disconnected');
+        }
         this.onStatusUpdate?.(t('service.whatsapp.disconnected'));
     }
 

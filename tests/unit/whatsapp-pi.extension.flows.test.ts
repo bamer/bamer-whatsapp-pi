@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => {
         ensureInitialized: vi.fn().mockResolvedValue(undefined),
         isRegistered: vi.fn().mockResolvedValue(true),
         setStatus: vi.fn().mockResolvedValue(undefined),
+        markStatusUnowned: vi.fn(),
         getStatus: vi.fn().mockReturnValue('connected'),
         addNumber: vi.fn().mockResolvedValue(undefined),
         addAllowedGroup: vi.fn().mockResolvedValue(undefined),
@@ -523,7 +524,7 @@ describe('whatsapp-pi — message callback & session events', () => {
 
             await pi.handlers.get('session_start')!({}, ctx);
 
-            expect(mocks.sessionManager.setStatus).toHaveBeenCalledWith('disconnected');
+            expect(mocks.sessionManager.markStatusUnowned).toHaveBeenCalledWith('disconnected');
         });
 
         it('session_shutdown stops the WhatsApp service', async () => {

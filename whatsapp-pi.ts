@@ -392,7 +392,11 @@ export default function (pi: ExtensionAPI) {
 					data.status === "connected" && !(isWhatsappPiOn && registered) ?
 						"disconnected"
 					:	data.status;
-				await sessionManager.setStatus(restoredStatus);
+				// Restore for display only: this session has no socket yet.
+				// Writing through setStatus() would flag statusDirty=true and
+				// overwrite the live connection status held by another pi
+				// instance (spectator sessions killed 'connected' on startup).
+				sessionManager.markStatusUnowned(restoredStatus);
 			}
 			if (Array.isArray(data.allowList)) {
 				for (const n of data.allowList) {

@@ -260,11 +260,25 @@ describe('WhatsAppService — socket lifecycle', () => {
     it('stop() saves creds, tears down the socket and flips to disconnected', async () => {
         const { service, sessionManager, socket } = await boot();
 
+        // Simulate a connection that was actually opened: the session owned it.
+        await socket.handlers.get('connection.update')!({ connection: 'open' });
+        sessionManager.setStatus.mockClear();
+
         await service.stop();
 
         expect(socket.end).toHaveBeenCalled();
         expect(socket.ev.removeAllListeners).toHaveBeenCalledWith('connection.update');
         expect(sessionManager.setStatus).toHaveBeenCalledWith('disconnected');
+    });
+
+    it('stop() of a spectator session (never connected) keeps the shared status untouched', async () => {
+        const { service, sessionManager, socket } = await boot();
+        // boot() never delivers connection 'open' — this session is a spectator.
+
+        await service.stop();
+
+        expect(socket.end).toHaveBeenCalled();
+        expect(sessionManager.setStatus).not.toHaveBeenCalled();
     });
 
     it('logout() attempts socket logout then always deletes auth state', async () => {
