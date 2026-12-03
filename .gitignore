@@ -32,3 +32,4 @@ package-lock.json
 # local tool caches (regenerable)
 /.cache/
 /.graph/
+/INDEX.md
