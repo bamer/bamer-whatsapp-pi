@@ -169,7 +169,13 @@ describe('extractIncomingText', () => {
         expect(unknownType.kind).toBe('system');
     });
 
-    it('falls back to unsupported for unrecognized or empty payloads', () => {
+    it('resolves an LID encrypted reaction (encReactionMessage) to a generic label', () => {
+    const result = extractIncomingText({ encReactionMessage: { key: { id: 'X' } } });
+    expect(result.kind).toBe('system');
+    expect(result.text).toBe('[Reaction]');
+});
+
+it('falls back to unsupported for unrecognized or empty payloads', () => {
         const result = extractIncomingText({ someFutureMessageType: {} });
         expect(result.kind).toBe('unsupported');
         expect(result.text).toContain('someFutureMessageType');

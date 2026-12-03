@@ -297,6 +297,13 @@ export const extractIncomingText = (message: any): IncomingResolution => {
         };
     }
 
+    // LID-mode encrypted reaction from another participant: WhatsApp does
+    // not expose the emoji to linked devices, so display a generic label
+    // instead of falling through to "Unsupported Message Type".
+    if (resolved?.encReactionMessage || typeName === 'encReactionMessage') {
+        return { kind: 'system', text: t('incoming.media.encReaction') };
+    }
+
     if (resolved?.reactionMessage) {
         const emoji = resolved.reactionMessage.text;
         if (emoji) {

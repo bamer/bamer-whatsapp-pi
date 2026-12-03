@@ -2,6 +2,9 @@
 
 ## [1.17.3] - 2026-12-03
 
+### Fixed
+- **`encReactionMessage` no longer shows as "Unsupported Message Type"**: reactions sent by other participants in LID mode (e.g. Mimie in LFIV APE) arrive encrypted and WhatsApp does not expose the emoji to linked devices. They now display a clean localized label — `[Reaction]` (EN) / `[Reação]` (pt-BR) / `[Reacción]` (es) — instead of the raw type name.
+
 ### Changed
 - **Version bump after the connection-status fix**: releases the v1.17.2 spectator-session fix (restore via `markStatusUnowned()`, owner-only `status` writes via `statusDirty`, `everConnected` guard in `stop()`) as a clean versioned package.
 
