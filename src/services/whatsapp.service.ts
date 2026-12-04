@@ -343,6 +343,17 @@ export class WhatsAppService {
         }, delay);
     }
 
+    /** True when the socket still has an open, usable connection. */
+    private isSocketUsable(): boolean {
+        const socket = this.socket as any;
+        if (!socket) return false;
+        // Baileys keeps the ws reference; a closed/failed one is unusable.
+        const ws = socket.ws;
+        if (!ws) return true; // older shape: can't tell, assume usable
+        if (ws.isClosed || ws.isClosing) return false;
+        return ws.readyState === undefined || ws.readyState === 1; // OPEN
+    }
+
     private cleanupSocket() {
         this.clearReconnectTimeout();
 
@@ -591,8 +602,10 @@ export class WhatsAppService {
         this.intentionalStop = false;
         if (this.isReconnecting) return;
         // Re-entrant start() used to cleanupSocket() unconditionally, tearing
-        // down a healthy connection whenever a second start raced in.
-        if (this.socket) {
+        // down a healthy connection whenever a second start raced in. Guard on a
+        // *live* socket only: a socket left behind by a failed attempt must be
+        // replaced, otherwise the retry is a silent no-op.
+        if (this.socket && this.isSocketUsable()) {
             return;
         }
         this.onStatusUpdate?.(t('service.whatsapp.connecting'));
@@ -771,12 +784,26 @@ export class WhatsAppService {
         return errorMessage.includes('Bad MAC');
     }
 
+    /**
+     * A *definitive* rejection of the stored credentials.
+     *
+     * `DisconnectReason.badSession` is numerically 500, but WhatsApp also sends
+     * 500 for "Stream Errored" — a transient stream failure. Treating 500 as an
+     * auth rejection made the service give up reconnecting after an ordinary
+     * network hiccup (the socket died and stayed dead, with nothing but a
+     * "session rejected" line to explain it). Only 401/loggedOut and an explicit
+     * bad-request are definitive; everything else is retried.
+     */
     private isAuthRejected(statusCode: number | undefined, errorMessage: string): boolean {
-        return errorMessage.includes('bad-request')
+        const explicitRejection =
+            errorMessage.includes('bad-request')
+            || errorMessage.includes('logged out')
+            || errorMessage.includes('Logged Out')
+            || errorMessage.includes('invalid session');
+        return explicitRejection
             || statusCode === 400
             || statusCode === 401
-            || statusCode === DisconnectReason.loggedOut
-            || statusCode === DisconnectReason.badSession;
+            || statusCode === DisconnectReason.loggedOut;
     }
 
     private async handleConnectionClosed(
@@ -832,6 +859,9 @@ export class WhatsAppService {
         if (shouldReconnect && !this.isReconnecting) {
             await this.saveCreds?.();
             this.cleanupSocket();
+            if (statusCode !== undefined) {
+                fileLog(`[WhatsApp-Pi] Transient disconnect [${statusCode}] — retrying with backoff`);
+            }
             this.scheduleReconnect(options);
         } else if (!shouldReconnect) {
             this.reconnectAttempts = 0;

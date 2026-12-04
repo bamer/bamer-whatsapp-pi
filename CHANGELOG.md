@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.18.2] - 2026-12-04
+
+### Fixed
+- **A transient stream error no longer kills the connection for good**: `DisconnectReason.badSession` is numerically **500**, and WhatsApp also uses 500 for `Stream Errored` — a routine network hiccup. The service classified every 500 as a definitive auth rejection, so after one stream error it stopped reconnecting and left the socket dead (`Session rejected [500] - clearing auth state and starting pairing`), while the auth files were still perfectly valid. Only `400`, `401`/`loggedOut` and an explicit `bad-request` / `logged out` / `invalid session` message are treated as definitive now; every other code retries with backoff and logs `Transient disconnect [<code>] — retrying`.
+- **Reconnect can no longer become a silent no-op**: `start()` skipped whenever `this.socket` was set, even if that socket was already closed. It now skips only for a *live* socket (`isSocketUsable()`), so a retry after a failed attempt really dials again.
+
 ## [1.18.1] - 2026-12-04
 
 ### Fixed

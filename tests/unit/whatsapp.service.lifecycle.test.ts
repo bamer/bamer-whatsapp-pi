@@ -224,6 +224,31 @@ describe('WhatsAppService — socket lifecycle', () => {
         await service.stop();
     });
 
+    it('retries a Stream Errored (500) close instead of dropping the session', async () => {
+        vi.useFakeTimers();
+        const { service, sessionManager } = await boot();
+        const socket = baileysMocks.sockets[0];
+
+        // Regression: 500 is DisconnectReason.badSession numerically, but WhatsApp
+        // also sends it for a transient "Stream Errored (ack)". Treating it as an
+        // auth rejection killed the connection permanently after a hiccup.
+        await socket.handlers.get('connection.update')!({
+            connection: 'close',
+            lastDisconnect: { error: { output: { statusCode: 500 }, message: 'Stream Errored (ack)' } }
+        });
+
+        // Must NOT be treated as a definitive session rejection.
+        expect(sessionManager.deleteAuthState).not.toHaveBeenCalled();
+        expect(statusMessages.some((m) => m.includes('Session rejected'))).toBe(false);
+        expect(statusMessages.some((m) => m.toLowerCase().includes('reconnect'))).toBe(true);
+
+        // And it must actually dial a new socket after the backoff.
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(baileysMocks.sockets.length).toBeGreaterThan(1);
+
+        await service.stop();
+    });
+
     it('reports a dedicated status on Bad MAC errors', async () => {
         const { service, sessionManager } = await boot();
         const socket = baileysMocks.sockets[0];
