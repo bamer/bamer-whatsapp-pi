@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.18.1] - 2026-12-04
+
+### Fixed
+- **Removed contacts no longer come back on restart**: the saved `whatsapp-state` session entry was replayed over `config.json` on every `session_start`, re-adding every allow-list and reply-group entry it had ever recorded. A contact removed from the menu (or a stale fixture) reappeared at each restart. The on-disk config is now authoritative whenever it exists; the session entry is only used on a truly fresh install.
+
 ## [1.18.0] - 2026-12-04
 
 ### Fixed

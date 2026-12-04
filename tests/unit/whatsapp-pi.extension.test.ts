@@ -4,6 +4,7 @@ import { resetI18n } from '../../src/i18n.ts';
 const mocks = vi.hoisted(() => {
     const createSessionManager = () => ({
         ensureInitialized: vi.fn().mockResolvedValue(undefined),
+        hasPersistedConfig: vi.fn().mockReturnValue(false),
         isRegistered: vi.fn().mockResolvedValue(false),
         setStatus: vi.fn().mockResolvedValue(undefined),
         markStatusUnowned: vi.fn(),

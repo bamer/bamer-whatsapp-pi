@@ -105,6 +105,13 @@ export class SessionManager {
     private operatorJid: string = '';
     private qrWelcomeSent = false;
     private configLoaded = false;
+    /**
+     * True once loadConfig() actually read a config file. When the on-disk
+     * config is authoritative, the session entry must not replay its old
+     * allow lists over it (a contact removed in the menu would come back on
+     * every restart).
+     */
+    private configReadFromDisk = false;
 
     constructor(baseDir = getDefaultStorageRoot(), legacyBaseDir = baseDir === getDefaultStorageRoot() ? getDefaultLegacyStorageRoot() : baseDir) {
         this.storagePaths = createStoragePaths(baseDir, legacyBaseDir);
@@ -146,6 +153,7 @@ export class SessionManager {
     private async loadConfig() {
         try {
             const data = await readFile(this.configPath, 'utf-8');
+            this.configReadFromDisk = true;
             const { config, recovered } = this.parseConfig(data);
             
 
@@ -901,6 +909,11 @@ export class SessionManager {
 
     getStatus(): SessionStatus {
         return this.status;
+    }
+
+    /** Whether an on-disk config was loaded (and therefore is authoritative). */
+    hasPersistedConfig(): boolean {
+        return this.configReadFromDisk;
     }
 
     async setStatus(status: SessionStatus) {

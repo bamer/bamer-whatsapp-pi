@@ -393,7 +393,12 @@ export default function (pi: ExtensionAPI) {
 			sessionManager.getAutoConnect();
 		const registered = await sessionManager.isRegistered();
 
-		if (savedStateEntry) {
+		// The on-disk config is authoritative once it exists: replaying the
+		// session entry's lists over it resurrected contacts the user had
+		// removed (and test fixtures) on every restart.
+		const configIsAuthoritative = sessionManager.hasPersistedConfig();
+
+		if (savedStateEntry && !configIsAuthoritative) {
 			const data = (savedStateEntry as { data?: any }).data;
 			if (data.status) {
 				const restoredStatus =

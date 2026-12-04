@@ -4,6 +4,7 @@ import { resetI18n, t } from '../../src/i18n.ts';
 const mocks = vi.hoisted(() => {
     const createSessionManager = () => ({
         ensureInitialized: vi.fn().mockResolvedValue(undefined),
+        hasPersistedConfig: vi.fn().mockReturnValue(false),
         isRegistered: vi.fn().mockResolvedValue(true),
         setStatus: vi.fn().mockResolvedValue(undefined),
         markStatusUnowned: vi.fn(),
@@ -516,6 +517,33 @@ describe('whatsapp-pi — message callback & session events', () => {
             expect(mocks.sessionManager.addNumber).toHaveBeenCalledWith('+157831491797218', 'Patrice');
             expect(mocks.sessionManager.addAllowedGroup).toHaveBeenCalledWith(
                 '120363409409770410@g.us', 'Family'
+            );
+        });
+
+        it('does not replay the session allow list when config.json already exists', async () => {
+            // Regression: the saved session entry used to be replayed over the
+            // on-disk config on every restart, resurrecting contacts the user
+            // had removed (and stale fixtures) forever.
+            mocks.sessionManager.hasPersistedConfig.mockReturnValue(true);
+            const ctx = createMockContext();
+            ctx.sessionManager.getEntries.mockReturnValue([
+                {
+                    type: 'custom',
+                    customType: 'whatsapp-state',
+                    data: {
+                        status: 'connected',
+                        allowList: ['+1234567890', { number: '+99999999999', name: 'Ghost' }],
+                        allowedGroups: [{ number: '120363012345@g.us', name: 'Stale' }]
+                    }
+                }
+            ]);
+
+            await pi.handlers.get('session_start')!({}, ctx);
+
+            expect(mocks.sessionManager.addNumber).not.toHaveBeenCalledWith('+1234567890', undefined);
+            expect(mocks.sessionManager.addNumber).not.toHaveBeenCalledWith('+99999999999', 'Ghost');
+            expect(mocks.sessionManager.addAllowedGroup).not.toHaveBeenCalledWith(
+                '120363012345@g.us', 'Stale'
             );
         });
 
