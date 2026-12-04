@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { LiteParse } from '@llamaindex/liteparse';
 import { AudioService } from './audio.service.js';
 import type { IncomingResolution } from './incoming-message.resolver.js';
-import { WhatsAppPiLogger } from './whatsapp-pi.logger.js';
+import { WhatsAppPiLogger } from './bamer-whatsapp-pi.logger.js';
 import { createStoragePaths } from './storage-path.js';
 import { t } from '../i18n.js';
 

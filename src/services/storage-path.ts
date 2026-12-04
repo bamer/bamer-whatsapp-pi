@@ -1,14 +1,23 @@
 import { access, cp, mkdir, readdir, stat } from 'fs/promises';
-import { appendFileSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
+import { logLine } from './log-sink.js';
 
 export function getDefaultStorageRoot(): string {
-    return join(homedir(), '.pi', 'agent', 'extensions', 'whatsapp-pi');
+    return join(homedir(), '.pi', 'agent', 'extensions', 'bamer-whatsapp-pi');
 }
 
 export function getDefaultLegacyStorageRoot(): string {
-    return join(homedir(), '.pi', 'agent', 'extension', 'whatsapp-pi');
+    return join(homedir(), '.pi', 'agent', 'extension', 'bamer-whatsapp-pi');
+}
+
+/** Every storage root an earlier version of this extension used. */
+export function getLegacyStorageRoots(): string[] {
+    return [
+        join(homedir(), '.pi', 'agent', 'extensions', 'whatsapp-pi'),
+        join(homedir(), '.pi', 'agent', 'extension', 'whatsapp-pi'),
+        join(homedir(), '.pi', 'agent', 'whatsapp-pi')
+    ];
 }
 
 export interface StoragePaths {
@@ -33,7 +42,7 @@ export function createStoragePaths(root = getDefaultStorageRoot(), legacyRoot = 
         recentsDir: join(root, 'recents'),
         recentsPath: join(root, 'recents', 'recents.json'),
         logDir: root,
-        logPath: join(root, 'whatsapp-pi.log'),
+        logPath: join(root, 'bamer-whatsapp-pi.log'),
         mediaDir: join(root, 'whatsapp-medias'),
         contactsPath: join(root, 'contacts.json')
     };
@@ -73,20 +82,18 @@ async function copyEntry(source: string, target: string) {
     await cp(source, target, { force: false, preserveTimestamps: true });
 }
 
-let _logPath: string | null = null;
-
 export function fileLog(message: string) {
-    try {
-        if (!_logPath) {
-            _logPath = join(getDefaultStorageRoot(), 'whatsapp-pi.log');
-        }
-        const timestamp = new Date().toISOString();
-        appendFileSync(_logPath, `[${timestamp}] ${message}\n`);
-    } catch { /* ignore log write errors */ }
+    // Same size-capped sink as every other writer in the extension, so
+    // logMaxSizeMB actually bounds whatsapp-pi.log.
+    logLine(`[${new Date().toISOString()}] ${message}`);
 }
 
 export async function migrateLegacyStorage(paths: Pick<StoragePaths, 'root' | 'legacyRoot'>): Promise<boolean> {
-    const legacyRoots = [paths.legacyRoot, join(homedir(), '.pi', 'whatsapp-pi')]
+    // The well-known legacy home paths only apply when migrating into the real
+    // default root. A custom root (tests, alternate installs) must never pull
+    // in another installation's data.
+    const knownLegacy = paths.root === getDefaultStorageRoot() ? getLegacyStorageRoots() : [];
+    const legacyRoots = [paths.legacyRoot, ...knownLegacy]
         .filter((root, index, roots) => root && roots.indexOf(root) === index && root !== paths.root);
 
     let migrated = false;

@@ -235,7 +235,7 @@ export class ContactsService {
 
 		try {
 			const response = await fetch(url, {
-				headers: { 'User-Agent': 'whatsapp-pi/1.0' },
+				headers: { 'User-Agent': 'bamer-whatsapp-pi/1.0' },
 			});
 			if (!response.ok) return null;
 			const buffer = Buffer.from(await response.arrayBuffer());

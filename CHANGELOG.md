@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.18.0] - 2026-12-04
+
+### Fixed
+- **The log file can no longer grow unbounded**: three call sites (`storage-path.fileLog`, `message.sender`, `whatsapp.service`) appended to `whatsapp-pi.log` with no rotation, while `WhatsAppPiLogger` rotated an unrelated `whatsapp-pi-<timestamp>.log` family. The configured `logMaxSizeMB` therefore had no effect and the active file reached 1.3 GB. All writers now share one size-capped sink (`src/services/log-sink.ts`) that rotates the active file, keeps at most 10 archives and honours both `logMaxSizeMB` and `logRetentionDays`.
+- **Connection drops are no longer silent**: `connection open`, `connection close` (with status code and reason), `sessionRejected`, `badMacDetected` and `connectionReplaced` were logged only in verbose mode. A socket that died overnight left no trace at all. They are now always journaled.
+- **A reload no longer tears down a healthy WhatsApp connection**: `session_shutdown` called `stop()` for every reason, including `reload`, `new`, `resume` and `fork`, where only the extension runtime is torn down and the process keeps running. Non-`quit` reasons now detach (the live socket is parked on `globalThis` and adopted by the next runtime) instead of disconnecting.
+- **`start()` no longer kills a live socket**: a second/re-entrant `start()` called `cleanupSocket()` unconditionally, dropping a healthy connection.
+
+### Changed
+- **Renamed to `bamer-whatsapp-pi`**: package name, entry point (`bamer-whatsapp-pi.ts`), logger module and the log file. Storage now lives in `~/.pi/agent/extensions/bamer-whatsapp-pi/`; the old `whatsapp-pi` location is migrated automatically and the previous paths stay in the legacy list so existing installs keep their `config.json` and `auth/` (no re-pairing).
+- **Flags renamed with back-compat**: `--bamer-whatsapp-pi-online` (the old `--whatsapp-pi-online` still works), and `--bamer-whatsapp-pi-locale` accepts the legacy `--whatsapp-pi-locale`.
+- **Legacy data migration is scoped to the default root**: a custom storage root (tests, alternate installs) no longer pulls in another installation's data.
+
+### Tests
+- New `tests/unit/log-sink.test.ts` (rotation ceiling, archive cap, retention, single shared file).
+- New adoption/detach coverage in the extension flow tests.
+- `new SessionManager()` in tests now always receives a throwaway temp root (`tests/unit/temp-storage.ts`); previously such tests wrote fixtures straight into the live `config.json`.
+
 ## [1.17.3] - 2026-12-03
 
 ### Fixed

@@ -3,7 +3,7 @@
 </p>
 
 # WhatsApp-Pi
-[![GitHub](https://img.shields.io/badge/github-repo-black.svg?style=flat-square&logo=github)](https://github.com/RaphaCastelloes/whatsapp-pi)
+[![GitHub](https://img.shields.io/badge/github-repo-black.svg?style=flat-square&logo=github)](https://github.com/bamer/bamer-whatsapp-pi)
 
 A WhatsApp integration extension for the **[Pi Coding Agent](https://pi.dev)**. 
 
@@ -75,7 +75,7 @@ If a PDF cannot be parsed automatically, it is still saved and forwarded with a 
 
 1. Install the extension:
 ```bash
-pi install npm:whatsapp-pi
+pi install git:github.com/bamer/bamer-whatsapp-pi
 ```
 
 2. Start Pi:
@@ -94,33 +94,33 @@ pi
 
 After first pairing, you can start Pi with auto-connect enabled:
 ```bash
-pi --whatsapp-pi-online
+pi --bamer-whatsapp-pi-online
 ```
 
 ## Development / Testing
 
-If you are developing or testing the extension locally, you can clone the repository from [GitHub](https://github.com/RaphaCastelloes/whatsapp-pi):
+If you are developing or testing the extension locally, clone the repository:
 
 1. Clone and install dependencies:
 ```bash
-git clone https://github.com/RaphaCastelloes/whatsapp-pi.git
-cd whatsapp-pi
+git clone https://github.com/bamer/bamer-whatsapp-pi.git
+cd bamer-whatsapp-pi
 npm install
 ```
 
 2. Run the extension:
 ```bash
-pi -e whatsapp-pi.ts
+pi -e bamer-whatsapp-pi.ts
 ```
 
 For verbose mode (shows Baileys trace logs and audio timing logs for debugging):
 ```bash
-pi -e whatsapp-pi.ts --verbose
+pi -e bamer-whatsapp-pi.ts --verbose
 ```
 
 To test startup auto-connect locally after you have already paired WhatsApp:
 ```bash
-pi -e whatsapp-pi.ts --whatsapp-pi-online
+pi -e bamer-whatsapp-pi.ts --whatsapp-pi-online
 ```
 
 ### Deploying / updating the extension
@@ -133,9 +133,9 @@ pi update --extensions                              # later updates (reinstalls 
 ```
 
 > **Warning:** never clone, copy, or `rsync` this repository into
-> `~/.pi/agent/extensions/whatsapp-pi`. That folder is the extension's **data directory**
+> `~/.pi/agent/extensions/bamer-whatsapp-pi`. That folder is the extension's **data directory**
 > (auth state, recents, config, logs), and Pi also auto-discovers any extension entry found
-> under `~/.pi/agent/extensions/`. If a `package.json` / `whatsapp-pi.ts` is placed there,
+> under `~/.pi/agent/extensions/`. If a `package.json` / `bamer-whatsapp-pi.ts` is placed there,
 > Pi loads it as a local extension — but Pi installs dependencies only for managed npm/git
 > packages, so the copy has no `node_modules` and startup fails with
 > `Cannot find module 'baileys'`. Using `rsync --delete` or `--delete-excluded` into that
@@ -160,7 +160,7 @@ The extension registers the following tools that the Pi agent can call:
 | `get_wa_conversation_history` | read-only | Get the most recent messages with a given `senderNumber` (accepts `+E164`, raw digits, or a JID). Supports `limit`. |
 | `check_wa_new_messages` | read-only | List conversations whose most recent message is incoming (i.e. waiting for a reply). Supports `sinceTimestamp` (ms epoch). |
 
-The three read-only tools query the local recents store at `~/.pi/agent/extensions/whatsapp-pi/recents/recents.json`. They never touch the network and do not mark messages as read.
+The three read-only tools query the local recents store at `~/.pi/agent/extensions/bamer-whatsapp-pi/recents/recents.json`. They never touch the network and do not mark messages as read.
 
 ## WhatsApp Numbers and JIDs
 
@@ -229,9 +229,9 @@ npm test
 
 ## Notes
 
-- `--whatsapp-pi-online` auto-connects when credentials already exist.
+- `--bamer-whatsapp-pi-online` auto-connects when credentials already exist.
 - `--whatsapp-group <jid>` binds Pi to one WhatsApp group.
 - Media handling is local: images for vision, audio via sherpa-onnx + ffmpeg, documents stored under `.pi-data/whatsapp/documents/`.
-- Recents/history live in `~/.pi/agent/extensions/whatsapp-pi/recents/recents.json`.
-- The `~/.pi/agent/extensions/whatsapp-pi/` folder is **data only** (`auth/`, `recents/`, `config.json`, `contacts.json`, `whatsapp-medias/`, logs). Never place extension sources (`package.json`, `whatsapp-pi.ts`, `src/`) in it — see [Deploying / updating the extension](#deploying--updating-the-extension).
+- Recents/history live in `~/.pi/agent/extensions/bamer-whatsapp-pi/recents/recents.json`.
+- The `~/.pi/agent/extensions/bamer-whatsapp-pi/` folder is **data only** (`auth/`, `recents/`, `config.json`, `contacts.json`, `whatsapp-medias/`, logs). Never place extension sources (`package.json`, `bamer-whatsapp-pi.ts`, `src/`) in it — see [Deploying / updating the extension](#deploying--updating-the-extension).
 - Session state, allow lists, and startup reconnects are persisted locally.

@@ -39,6 +39,8 @@ const mocks = vi.hoisted(() => {
         isRegistered: vi.fn(),
         start: vi.fn().mockResolvedValue(undefined),
         stop: vi.fn().mockResolvedValue(undefined),
+        detachRuntimeOnly: vi.fn(),
+        adoptDetachedSocket: vi.fn().mockReturnValue(false),
         sendMessage: vi.fn().mockResolvedValue({ success: true, messageId: 'MSG123', attempts: 1 }),
         resolveOutboundRecipientJid: vi.fn((recipient: string) => recipient),
         getLastRemoteJid: vi.fn().mockReturnValue('5511999998888@s.whatsapp.net'),
@@ -174,7 +176,7 @@ const createMockContext = () => ({
 
 const loadExtension = async () => {
     vi.resetModules();
-    const module = await import('../../whatsapp-pi.ts');
+    const module = await import('../../bamer-whatsapp-pi.ts');
     return module.default;
 };
 
@@ -196,7 +198,7 @@ describe('whatsapp-pi extension', () => {
         registerExtension(pi as any);
 
         expect(pi.flags.has('verbose')).toBe(true);
-        expect(pi.flags.has('whatsapp-pi-online')).toBe(true);
+        expect(pi.flags.has('bamer-whatsapp-pi-online')).toBe(true);
         expect(pi.flags.has('whatsapp-group')).toBe(true);
         expect(pi.commands.has('whatsapp')).toBe(true);
         expect(pi.tools.has('send_wa_message')).toBe(true);

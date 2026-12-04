@@ -1,15 +1,12 @@
-import { appendFileSync, readFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { t } from '../i18n.js';
 import { MessageRequest, MessageResult, WhatsAppError } from '../models/whatsapp.types.js';
-import { createStoragePaths } from './storage-path.js';
-import { WhatsAppPiLogger } from './whatsapp-pi.logger.js';
+import { logWith } from './log-sink.js';
+import { WhatsAppPiLogger } from './bamer-whatsapp-pi.logger.js';
 import { WhatsAppService } from './whatsapp.service.js';
 
-const LOG_FILE = createStoragePaths().logPath;
 function fileLog(msg: string) {
-    try { appendFileSync(LOG_FILE, `[${new Date().toISOString()}] [MessageSender] ${msg}\n`); } catch {
-        // File logging is best-effort.
-    }
+    logWith('[MessageSender] ', msg);
 }
 
 export class MessageSender {

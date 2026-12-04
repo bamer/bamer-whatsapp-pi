@@ -1,9 +1,9 @@
 {
-  "name": "whatsapp-pi",
-  "version": "1.17.4",
+  "name": "bamer-whatsapp-pi",
+  "version": "1.18.0",
   "type": "module",
   "description": "WhatsApp integration extension for Pi",
-  "main": "whatsapp-pi.ts",
+  "main": "bamer-whatsapp-pi.ts",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bamer/bamer-whatsapp-pi.git"
@@ -13,7 +13,7 @@
   },
   "homepage": "https://github.com/bamer/bamer-whatsapp-pi#readme",
   "files": [
-    "whatsapp-pi.ts",
+    "bamer-whatsapp-pi.ts",
     "src"
   ],
   "keywords": [
@@ -27,7 +27,7 @@
   "author": "Bamer",
   "license": "MIT",
   "scripts": {
-    "lint": "eslint whatsapp-pi.ts \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "lint": "eslint bamer-whatsapp-pi.ts \"src/**/*.ts\" \"tests/**/*.ts\"",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepare": "pnpm install --ignore-scripts"
@@ -60,7 +60,7 @@
   },
   "pi": {
     "extensions": [
-      "./whatsapp-pi.ts"
+      "./bamer-whatsapp-pi.ts"
     ],
     "image": "https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
   }

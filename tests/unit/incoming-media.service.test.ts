@@ -4,7 +4,7 @@ import { IncomingMediaService } from '../../src/services/incoming-media.service.
 
 // Mirrors createStoragePaths().mediaDir (storage-path.ts) with the mocked homedir.
 const HOME = '/home/testuser';
-const MEDIA_DIR = join(HOME, '.pi', 'agent', 'extensions', 'whatsapp-pi', 'whatsapp-medias');
+const MEDIA_DIR = join(HOME, '.pi', 'agent', 'extensions', 'bamer-whatsapp-pi', 'whatsapp-medias');
 
 vi.mock('os', () => ({
     homedir: () => HOME,

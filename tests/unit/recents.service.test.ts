@@ -6,7 +6,7 @@ import {
 } from '../../src/services/recents.service.ts';
 
 // Mirrors createStoragePaths() from storage-path.ts with the mocked homedir.
-const STORAGE_ROOT = join('C:\\Users\\test', '.pi', 'agent', 'extensions', 'whatsapp-pi');
+const STORAGE_ROOT = join('C:\\Users\\test', '.pi', 'agent', 'extensions', 'bamer-whatsapp-pi');
 
 const fsMocks = vi.hoisted(() => ({
     mkdir: vi.fn().mockResolvedValue(undefined),

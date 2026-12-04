@@ -8,7 +8,13 @@ const f = vi.hoisted(() => ({
     homedir: vi.fn().mockReturnValue('/home/testuser'),
     mkdir: vi.fn(),
     readdir: vi.fn(),
-    stat: vi.fn()
+    stat: vi.fn(),
+    mkdirSync: vi.fn(),
+    readdirSync: vi.fn().mockReturnValue([]),
+    renameSync: vi.fn(),
+    statSync: vi.fn().mockReturnValue({ size: 0, mtimeMs: 0 }),
+    unlinkSync: vi.fn(),
+    writeFileSync: vi.fn()
 }));
 
 vi.mock('fs/promises', () => ({
@@ -22,6 +28,12 @@ vi.mock('fs/promises', () => ({
 
 vi.mock('fs', () => ({
     appendFileSync: f.appendFileSync,
+    mkdirSync: f.mkdirSync,
+    readdirSync: f.readdirSync,
+    renameSync: f.renameSync,
+    statSync: f.statSync,
+    unlinkSync: f.unlinkSync,
+    writeFileSync: f.writeFileSync,
     default: { appendFileSync: f.appendFileSync }
 }));
 
@@ -39,8 +51,8 @@ import {
     pathExists
 } from '../../src/services/storage-path.ts';
 
-const HOME_ROOT = join('/home/testuser', '.pi', 'agent', 'extensions', 'whatsapp-pi');
-const LEGACY_ROOT = join('/home/testuser', '.pi', 'agent', 'extension', 'whatsapp-pi');
+const HOME_ROOT = join('/home/testuser', '.pi', 'agent', 'extensions', 'bamer-whatsapp-pi');
+const LEGACY_ROOT = join('/home/testuser', '.pi', 'agent', 'extension', 'bamer-whatsapp-pi');
 
 describe('storage-path', () => {
     beforeEach(() => {
@@ -64,7 +76,7 @@ describe('storage-path', () => {
             expect(paths.recentsDir).toBe(join(HOME_ROOT, 'recents'));
             expect(paths.recentsPath).toBe(join(HOME_ROOT, 'recents', 'recents.json'));
             expect(paths.logDir).toBe(HOME_ROOT);
-            expect(paths.logPath).toBe(join(HOME_ROOT, 'whatsapp-pi.log'));
+            expect(paths.logPath).toBe(join(HOME_ROOT, 'bamer-whatsapp-pi.log'));
             expect(paths.mediaDir).toBe(join(HOME_ROOT, 'whatsapp-medias'));
             expect(paths.contactsPath).toBe(join(HOME_ROOT, 'contacts.json'));
         });
@@ -110,7 +122,7 @@ describe('storage-path', () => {
 
             expect(f.appendFileSync).toHaveBeenCalledTimes(1);
             const [path, line] = f.appendFileSync.mock.calls[0];
-            expect(path).toBe(join(HOME_ROOT, 'whatsapp-pi.log'));
+            expect(path).toBe(join(HOME_ROOT, 'bamer-whatsapp-pi.log'));
             expect(String(line)).toMatch(/^\[\d{4}-\d{2}-\d{2}T[\d:.]+Z\] hello debug\n$/);
         });
 

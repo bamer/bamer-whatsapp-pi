@@ -4,23 +4,21 @@ import {
     makeCacheableSignalKeyStore,
     makeWASocket
 } from 'baileys';
-import { appendFileSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
+import { readFileSync, unlinkSync, writeFileSync } from 'fs';
 import P from 'pino';
 import { t } from '../i18n.js';
 import { IncomingMessage, MessageResult, SessionStatus } from '../models/whatsapp.types.js';
 import { installBaileysConsoleFilter } from './baileys-console-filter.js';
 import { extractIncomingText } from './incoming-message.resolver.js';
 import { ContactsService } from './contacts.service.js';
+import { logWith } from './log-sink.js';
 import { MessageSender } from './message.sender.js';
 import { SessionManager } from './session.manager.js';
 import { createStoragePaths } from './storage-path.js';
-import { WhatsAppPiLogger } from './whatsapp-pi.logger.js';
+import { WhatsAppPiLogger } from './bamer-whatsapp-pi.logger.js';
 
-const LOG_FILE = createStoragePaths().logPath;
 function fileLog(msg: string) {
-    try { appendFileSync(LOG_FILE, `[${new Date().toISOString()}] [WhatsApp-Pi] ${msg}\n`); } catch {
-        // File logging is best-effort.
-    }
+    logWith('[WhatsApp-Pi] ', msg);
 }
 
 export interface WhatsAppStartOptions {
@@ -592,6 +590,11 @@ export class WhatsAppService {
     async start(options: WhatsAppStartOptions = {}) {
         this.intentionalStop = false;
         if (this.isReconnecting) return;
+        // Re-entrant start() used to cleanupSocket() unconditionally, tearing
+        // down a healthy connection whenever a second start raced in.
+        if (this.socket) {
+            return;
+        }
         this.onStatusUpdate?.(t('service.whatsapp.connecting'));
 
         this.cleanupSocket();
@@ -674,10 +677,53 @@ export class WhatsAppService {
         }
     }
 
+    /**
+     * Release the extension runtime without tearing the WhatsApp connection
+     * down. Used when pi replaces or reloads the session (reason !== 'quit'):
+     * the socket is parked on globalThis so the next runtime can adopt it
+     * instead of reconnecting (and dropping) a healthy link.
+     */
+    detachRuntimeOnly() {
+        if (!this.socket) return;
+        (globalThis as Record<string, unknown>).__whatsappPiDetachedSocket = {
+            socket: this.socket,
+            everConnected: this.everConnected,
+            reconnectAttempts: this.reconnectAttempts,
+            onIncomingMessageRecorded: this.onIncomingMessageRecorded,
+            onStatusUpdate: this.onStatusUpdate,
+            onQRCode: this.onQRCode,
+            saveCreds: this.saveCreds,
+            storageRoot: createStoragePaths().root,
+        };
+        // Detach listeners owned by this runtime only; the socket stays open.
+        this.onStatusUpdate = undefined;
+        this.onQRCode = undefined;
+        this.onIncomingMessageRecorded = undefined;
+        this.restoreBaileysConsoleFilter?.();
+        this.restoreBaileysConsoleFilter = undefined;
+        this.clearReconnectTimeout();
+        this.socket = undefined;
+        this.isReconnecting = false;
+    }
+
+    /** Adopt a socket parked by detachRuntimeOnly() in a previous runtime. */
+    adoptDetachedSocket(): boolean {
+        const parked = (globalThis as Record<string, any>).__whatsappPiDetachedSocket;
+        if (!parked?.socket) return false;
+        if (parked.storageRoot !== createStoragePaths().root) return false;
+        this.socket = parked.socket;
+        this.everConnected = Boolean(parked.everConnected);
+        this.reconnectAttempts = parked.reconnectAttempts ?? 0;
+        this.onIncomingMessageRecorded = parked.onIncomingMessageRecorded;
+        this.onStatusUpdate = parked.onStatusUpdate;
+        this.onQRCode = parked.onQRCode;
+        this.saveCreds = parked.saveCreds;
+        (globalThis as Record<string, unknown>).__whatsappPiDetachedSocket = undefined;
+        return true;
+    }
+
     private async handleConnectionOpen() {
-        if (this.verboseMode) {
-            fileLog(t('service.whatsapp.connectionOpened'));
-        }
+        fileLog(t('service.whatsapp.connectionOpened'));
 
         this.everConnected = true;
         this.isReconnecting = false;
@@ -749,19 +795,16 @@ export class WhatsAppService {
             return;
         }
 
-        if (this.verboseMode) {
-            fileLog(t('service.whatsapp.connectionClosed', { statusCode: statusCode ?? 'unknown', shouldReconnect: String(shouldReconnect) }));
-        }
+        // Connection lifecycle is always journaled: a silent close is exactly
+        // how a 9-hour dead socket went unnoticed (diagnostics were verbose-only).
+        fileLog(t('service.whatsapp.connectionClosed', { statusCode: statusCode ?? 'unknown', shouldReconnect: String(shouldReconnect) })
+            + ` (reason: ${errorMessage || 'none'})`);
 
         if (shouldTreatAsLoggedOut) {
-            if (this.verboseMode) {
-                fileLog(t('service.whatsapp.sessionRejected', { statusCode: statusCode ?? 'unknown' }));
-            }
+            fileLog(t('service.whatsapp.sessionRejected', { statusCode: statusCode ?? 'unknown' }));
             if (isBadMac) {
-                if (this.verboseMode) {
-					fileLog(t('service.whatsapp.badMacDetected'));
-                    fileLog(t('service.whatsapp.runClearAuth'));
-                }
+				fileLog(t('service.whatsapp.badMacDetected'));
+                fileLog(t('service.whatsapp.runClearAuth'));
                 this.onStatusUpdate?.(t('service.whatsapp.sessionErrorBadMac'));
             } else if (isAuthRejected && allowPairingOnAuthFailure) {
                 this.onStatusUpdate?.('| WhatsApp: Session Preserved (Reconnect Failed)');
@@ -777,9 +820,7 @@ export class WhatsAppService {
         }
 
         if (statusCode === DisconnectReason.connectionReplaced) {
-            if (this.verboseMode) {
-                fileLog(t('service.whatsapp.connectionReplaced'));
-            }
+            fileLog(t('service.whatsapp.connectionReplaced'));
             this.cleanupSocket();
             this.isReconnecting = false;
             this.reconnectAttempts = 0;

@@ -17,7 +17,9 @@ const mocks = vi.hoisted(() => {
         getAutoConnect: vi.fn().mockReturnValue(false),
         getFooterMode: vi.fn().mockReturnValue("full"),
         isAllowedUpdateTarget: vi.fn().mockResolvedValue(true),
-        setGroupJidForAuth: vi.fn()
+        setGroupJidForAuth: vi.fn(),
+        getLogMaxSizeMB: vi.fn().mockReturnValue(5),
+        getLogRetentionDays: vi.fn().mockReturnValue(7)
     });
 
     const createWhatsAppService = () => ({
@@ -37,6 +39,8 @@ const mocks = vi.hoisted(() => {
         isVerbose: vi.fn().mockReturnValue(false),
         start: vi.fn().mockResolvedValue(undefined),
         stop: vi.fn().mockResolvedValue(undefined),
+        detachRuntimeOnly: vi.fn(),
+        adoptDetachedSocket: vi.fn().mockReturnValue(false),
         sendMessage: vi.fn().mockResolvedValue({ success: true, messageId: 'MSG123', attempts: 1 }),
         resolveOutboundRecipientJid: vi.fn((recipient: string) => recipient),
         getLastRemoteJid: vi.fn().mockReturnValue('5511999998888@s.whatsapp.net'),
@@ -164,7 +168,7 @@ const createMockContext = () => ({
 
 const loadExtension = async () => {
     vi.resetModules();
-    const module = await import('../../whatsapp-pi.ts');
+    const module = await import('../../bamer-whatsapp-pi.ts');
     return module.default;
 };
 

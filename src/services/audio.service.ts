@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { t } from '../i18n.js';
-import { WhatsAppPiLogger } from './whatsapp-pi.logger.js';
+import { WhatsAppPiLogger } from './bamer-whatsapp-pi.logger.js';
 
 const run = (command: string, args: string[]): Promise<{ stdout: string; stderr: string }> =>
   new Promise((resolve, reject) => {

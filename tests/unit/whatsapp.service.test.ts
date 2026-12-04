@@ -1,14 +1,19 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SessionManager } from '../../src/services/session.manager.ts';
 import { WhatsAppService } from '../../src/services/whatsapp.service.ts';
+import { cleanupTempStorageRoots, makeTempStorageRoot } from './temp-storage.ts';
 
 describe('WhatsAppService Filtering', () => {
     let whatsappService: WhatsAppService;
     let sessionManager: SessionManager;
 
     beforeEach(() => {
-        sessionManager = new SessionManager();
+        sessionManager = new SessionManager(makeTempStorageRoot());
         whatsappService = new WhatsAppService(sessionManager);
+    });
+
+    afterEach(() => {
+        cleanupTempStorageRoots();
     });
 
     it('should only process messages if status is connected', async () => {

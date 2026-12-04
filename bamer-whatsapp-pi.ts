@@ -16,7 +16,8 @@ import {
 	RecentsService,
 } from "./src/services/recents.service.js";
 import { SessionManager } from "./src/services/session.manager.js";
-import { WhatsAppPiLogger } from "./src/services/whatsapp-pi.logger.js";
+import { configureLogSink } from "./src/services/log-sink.js";
+import { WhatsAppPiLogger } from "./src/services/bamer-whatsapp-pi.logger.js";
 import { WhatsAppService } from "./src/services/whatsapp.service.js";
 import { MenuHandler } from "./src/ui/menu.handler.js";
 import {
@@ -134,7 +135,7 @@ export default function (pi: ExtensionAPI) {
 		default: false,
 	});
 
-	pi.registerFlag("whatsapp-pi-online", {
+	pi.registerFlag("bamer-whatsapp-pi-online", {
 		description: "Enable WhatsApp-Pi on startup",
 		type: "boolean",
 		default: false,
@@ -341,6 +342,12 @@ export default function (pi: ExtensionAPI) {
 
 		await sessionManager.ensureInitialized();
 		await recentsService.ensureInitialized();
+		// Apply the user's rotation policy to the shared log sink before any
+		// further writes, so logMaxSizeMB actually bounds whatsapp-pi.log.
+		configureLogSink({
+			maxSizeMB: sessionManager.getLogMaxSizeMB(),
+			retentionDays: sessionManager.getLogRetentionDays(),
+		});
 		installGracefulShutdownHandlers();
 		shutdownState.__whatsappPiShutdown = {
 			installed: shutdownState.__whatsappPiShutdown?.installed ?? false,
@@ -381,6 +388,7 @@ export default function (pi: ExtensionAPI) {
 					entry.type === "custom" && entry.customType === "whatsapp-state",
 			);
 		const isWhatsappPiOn =
+			pi.getFlag("bamer-whatsapp-pi-online") === true ||
 			pi.getFlag("whatsapp-pi-online") === true ||
 			sessionManager.getAutoConnect();
 		const registered = await sessionManager.isRegistered();
@@ -426,6 +434,14 @@ export default function (pi: ExtensionAPI) {
 		}
 
 		if (isWhatsappPiOn && registered && shouldStartPolling(ctx)) {
+			// A previous runtime of THIS process may have parked a live socket
+			// during a reload/new/resume/fork. Adopt it rather than reconnecting,
+			// which would drop the healthy connection.
+			if (whatsappService.adoptDetachedSocket()) {
+				logger.log("[WhatsApp-Pi] Adopted live WhatsApp socket from previous runtime");
+				applyFooterStatus(ctx, t("service.whatsapp.connected"));
+				return;
+			}
 			// Instance lock: skip auto-connect if another live pi instance holds the WhatsApp connection.
 			let lockHeld = false;
 			try {
@@ -1951,7 +1967,18 @@ export default function (pi: ExtensionAPI) {
 	// End of daily tools
 	// =========================================================================
 
-	pi.on("session_shutdown", async () => {
+	pi.on("session_shutdown", async (event) => {
+		// 'reload', 'new', 'resume' and 'fork' tear down the extension runtime
+		// while the process keeps running: the socket must survive so the live
+		// WhatsApp connection is not dropped every time pi reloads.
+		const reason = (event as { reason?: string } | undefined)?.reason;
+		if (reason && reason !== "quit") {
+			logger.log(
+				`[WhatsApp-Pi] Session shutdown (${reason}): keeping WhatsApp connection alive`,
+			);
+			whatsappService.detachRuntimeOnly();
+			return;
+		}
 		logger.log(
 			"[WhatsApp-Pi] Session shutdown detected. Stopping WhatsApp service...",
 		);

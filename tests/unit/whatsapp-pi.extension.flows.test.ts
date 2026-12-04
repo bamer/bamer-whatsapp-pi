@@ -22,7 +22,9 @@ const mocks = vi.hoisted(() => {
         setGroupJidForAuth: vi.fn(),
         getContactLanguages: vi.fn().mockReturnValue(undefined),
         getAllowedGroupLanguages: vi.fn().mockReturnValue(undefined),
-        getAssistantName: vi.fn().mockReturnValue('Carl')
+        getAssistantName: vi.fn().mockReturnValue('Carl'),
+        getLogMaxSizeMB: vi.fn().mockReturnValue(5),
+        getLogRetentionDays: vi.fn().mockReturnValue(7)
     });
 
     const createWhatsAppService = () => ({
@@ -36,6 +38,8 @@ const mocks = vi.hoisted(() => {
         isVerbose: vi.fn().mockReturnValue(false),
         start: vi.fn().mockResolvedValue(undefined),
         stop: vi.fn().mockResolvedValue(undefined),
+        detachRuntimeOnly: vi.fn(),
+        adoptDetachedSocket: vi.fn().mockReturnValue(false),
         sendMessage: vi.fn().mockResolvedValue({ success: true, messageId: 'MSG123', attempts: 1 }),
         resolveOutboundRecipientJid: vi.fn((r: string) => r),
         getLastRemoteJid: vi.fn().mockReturnValue(null),
@@ -138,7 +142,7 @@ const createMockContext = () => ({
 
 const loadExtension = async () => {
     vi.resetModules();
-    const module = await import('../../whatsapp-pi.ts');
+    const module = await import('../../bamer-whatsapp-pi.ts');
     return module.default;
 };
 
@@ -527,12 +531,45 @@ describe('whatsapp-pi — message callback & session events', () => {
             expect(mocks.sessionManager.markStatusUnowned).toHaveBeenCalledWith('disconnected');
         });
 
-        it('session_shutdown stops the WhatsApp service', async () => {
+        it('session_shutdown with reason quit stops the WhatsApp service', async () => {
             const ctx = createMockContext();
 
-            await pi.handlers.get('session_shutdown')!({}, ctx);
+            await pi.handlers.get('session_shutdown')!({ reason: 'quit' }, ctx);
 
             expect(mocks.whatsappService.stop).toHaveBeenCalled();
+        });
+
+        it('session_shutdown on reload keeps the live connection instead of stopping it', async () => {
+            const ctx = createMockContext();
+
+            await pi.handlers.get('session_shutdown')!({ reason: 'reload' }, ctx);
+
+            // A reload tears down the runtime, not the process: dropping the
+            // socket here is what disconnected WhatsApp "for no reason".
+            expect(mocks.whatsappService.detachRuntimeOnly).toHaveBeenCalled();
+            expect(mocks.whatsappService.stop).not.toHaveBeenCalled();
+        });
+
+        it.each(['new', 'resume', 'fork'])('session_shutdown on %s keeps the connection', async (reason) => {
+            const ctx = createMockContext();
+
+            await pi.handlers.get('session_shutdown')!({ reason }, ctx);
+
+            expect(mocks.whatsappService.detachRuntimeOnly).toHaveBeenCalled();
+            expect(mocks.whatsappService.stop).not.toHaveBeenCalled();
+        });
+
+        it('session_start adopts a socket parked by a previous runtime', async () => {
+            mocks.sessionManager.isRegistered.mockResolvedValue(true);
+            mocks.sessionManager.getAutoConnect.mockReturnValue(true);
+            mocks.whatsappService.adoptDetachedSocket.mockReturnValue(true);
+            const ctx = createMockContext();
+
+            await pi.handlers.get('session_start')!({}, ctx);
+
+            expect(mocks.whatsappService.adoptDetachedSocket).toHaveBeenCalled();
+            // Adoption must not trigger a fresh connect (which would drop it).
+            expect(mocks.whatsappService.start).not.toHaveBeenCalled();
         });
 
         it('footer status shows the chat count when connected', async () => {

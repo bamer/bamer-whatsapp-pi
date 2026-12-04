@@ -128,7 +128,7 @@ const createMockPi = () => {
 
 const loadExtension = async () => {
     vi.resetModules();
-    const module = await import('../../whatsapp-pi.ts');
+    const module = await import('../../bamer-whatsapp-pi.ts');
     return module.default;
 };
 

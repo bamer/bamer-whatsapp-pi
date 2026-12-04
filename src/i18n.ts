@@ -1020,13 +1020,20 @@ function getLocaleOverride(): string | undefined {
         return envLocale;
     }
 
-    const argPrefix = '--whatsapp-pi-locale=';
-    const explicitArg = process.argv.find(arg => arg.startsWith(argPrefix));
+    const argPrefix = '--bamer-whatsapp-pi-locale=';
+    const legacyArgPrefix = '--whatsapp-pi-locale=';
+    const explicitArg = process.argv.find(
+        arg => arg.startsWith(argPrefix) || arg.startsWith(legacyArgPrefix)
+    );
     if (explicitArg) {
-        return explicitArg.slice(argPrefix.length).trim() || undefined;
+        const prefix = explicitArg.startsWith(argPrefix) ? argPrefix : legacyArgPrefix;
+        return explicitArg.slice(prefix.length).trim() || undefined;
     }
 
-    const argIndex = process.argv.indexOf('--whatsapp-pi-locale');
+    const argIndex = (() => {
+        const i = process.argv.indexOf('--bamer-whatsapp-pi-locale');
+        return i >= 0 ? i : process.argv.indexOf('--whatsapp-pi-locale');
+    })();
     if (argIndex >= 0) {
         return process.argv[argIndex + 1]?.trim() || undefined;
     }

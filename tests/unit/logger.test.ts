@@ -1,14 +1,21 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { SessionManager } from '../../src/services/session.manager.ts';
 import { WhatsAppService } from '../../src/services/whatsapp.service.ts';
+import { cleanupTempStorageRoots, makeTempStorageRoot } from './temp-storage.ts';
 
 describe('Logger Configuration', () => {
     let whatsappService: WhatsAppService;
     let sessionManager: SessionManager;
 
     beforeEach(() => {
-        sessionManager = new SessionManager();
+        // Never the real storage root: these tests used to write into the live
+        // installation's config.json.
+        sessionManager = new SessionManager(makeTempStorageRoot());
         whatsappService = new WhatsAppService(sessionManager);
+    });
+
+    afterEach(() => {
+        cleanupTempStorageRoots();
     });
 
     it('should default to quiet mode', () => {

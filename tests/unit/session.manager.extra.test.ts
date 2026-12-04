@@ -26,7 +26,7 @@ vi.mock('../../src/services/storage-path.ts', () => ({
         recentsDir: join(root, 'recents'),
         recentsPath: join(root, 'recents', 'recents.json'),
         logDir: root,
-        logPath: join(root, 'whatsapp-pi.log'),
+        logPath: join(root, 'bamer-whatsapp-pi.log'),
         mediaDir: join(root, 'whatsapp-medias'),
         contactsPath: join(root, 'contacts.json')
     }),
