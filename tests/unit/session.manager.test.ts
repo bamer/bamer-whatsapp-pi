@@ -67,6 +67,34 @@ describe('SessionManager', () => {
         expect(await sessionManager.isRegistered()).toBe(true);
     });
 
+    it('keeps a removed contact removed across a disk merge', async () => {
+        // Regression: saveConfig() merges the on-disk allowList back in so
+        // concurrent sessions never lose each other's additions. That merge
+        // also resurrected removed entries, so removal silently did nothing.
+        await sessionManager.addNumber('+111', 'Ana');
+        await sessionManager.addNumber('+222', 'Bob');
+        await sessionManager.removeNumber('+111');
+
+        const config = JSON.parse(await readFile(join(dataDir, 'config.json'), 'utf-8'));
+        expect(config.allowList.map((c: any) => c.number)).toEqual(['+222']);
+
+        // A second session writing must not bring it back either.
+        const other = new SessionManager(dataDir);
+        await other.ensureInitialized();
+        await other.addNumber('+333');
+        const after = JSON.parse(await readFile(join(dataDir, 'config.json'), 'utf-8'));
+        expect(after.allowList.map((c: any) => c.number)).not.toContain('+111');
+    });
+
+    it('re-adds a contact that was removed earlier in the same session', async () => {
+        await sessionManager.addNumber('+111', 'Ana');
+        await sessionManager.removeNumber('+111');
+        await sessionManager.addNumber('+111', 'Ana again');
+
+        const config = JSON.parse(await readFile(join(dataDir, 'config.json'), 'utf-8'));
+        expect(config.allowList.map((c: any) => c.number)).toContain('+111');
+    });
+
     it('should recover and rewrite a config file with trailing data', async () => {
         const configPath = join(dataDir, 'config.json');
         await writeFile(configPath, [

@@ -74,6 +74,13 @@ export class SessionManager {
     // write its stale in-memory status back to config.json — that was
     // overwriting 'connected' with 'disconnected' on every new session.
     private statusDirty = false;
+    /**
+     * Numbers/groups this session explicitly removed. saveConfig() merges the
+     * on-disk lists back in so concurrent sessions do not lose each other's
+     * additions — but that merge resurrects anything deleted, making removal
+     * impossible. Removals are recorded here and filtered out after the merge.
+     */
+    private removedNumbers = new Set<string>();
     private allowList: Contact[] = [];
     private allowedGroups: Contact[] = [];
     private ignoredNumbers: Contact[] = [];
@@ -315,8 +322,12 @@ export class SessionManager {
             } catch {
                 // Ignore read errors, use in-memory lists
             }
-            const allowList = mergeExternal(this.allowList, diskAllowList);
-            const allowedGroups = mergeExternal(this.allowedGroups, diskAllowedGroups);
+            // A removal is authoritative for this session: filter out anything
+            // the disk merge just brought back.
+            const allowList = mergeExternal(this.allowList, diskAllowList)
+                .filter((c) => !this.removedNumbers.has(c.number));
+            const allowedGroups = mergeExternal(this.allowedGroups, diskAllowedGroups)
+                .filter((c) => !this.removedNumbers.has(c.number));
             
             const config = {
                 allowList,
@@ -460,6 +471,7 @@ export class SessionManager {
                 return;
             }
             this.allowList.push({ number: cleanNumber, name });
+            this.removedNumbers.delete(cleanNumber);
             this.ignoredNumbers = this.ignoredNumbers.filter(c => c.number !== cleanNumber);
             await this.saveConfig();
             return;
@@ -473,6 +485,7 @@ export class SessionManager {
 
     async removeNumber(number: string) {
         this.allowList = this.allowList.filter(c => c.number !== number);
+        this.removedNumbers.add(number);
         await this.saveConfig();
     }
 
@@ -485,6 +498,7 @@ export class SessionManager {
         const existing = this.allowedGroups.find(c => c.number === groupJid);
         if (!existing) {
             this.allowedGroups.push({ number: groupJid, name });
+            this.removedNumbers.delete(groupJid);
             this.ignoredNumbers = this.ignoredNumbers.filter(c => c.number !== groupJid);
             await this.saveConfig();
             return;
@@ -498,6 +512,7 @@ export class SessionManager {
 
     async removeAllowedGroup(groupJid: string) {
         this.allowedGroups = this.allowedGroups.filter(c => c.number !== groupJid);
+        this.removedNumbers.add(groupJid);
         await this.saveConfig();
     }
 

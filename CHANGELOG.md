@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.18.3] - 2026-12-05
+
+### Fixed
+- **Removing a contact actually removes it now**: `saveConfig()` merges the on-disk allow list back in so concurrent pi sessions never lose each other's additions — but that merge also resurrected anything just deleted, so `removeNumber()` / `removeAllowedGroup()` silently did nothing and the entry reappeared on the very next write. Removals are now recorded as tombstones and filtered out after the merge; re-adding the same contact in the same session clears the tombstone.
+
 ## [1.18.2] - 2026-12-04
 
 ### Fixed
