@@ -1,6 +1,6 @@
 {
   "name": "bamer-whatsapp-pi",
-  "version": "1.18.4",
+  "version": "1.8.5",
   "type": "module",
   "description": "WhatsApp integration extension for Pi",
   "main": "bamer-whatsapp-pi.ts",
