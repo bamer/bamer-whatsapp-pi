@@ -680,6 +680,75 @@ describe('WhatsAppService — edge branches', () => {
         vi.useRealTimers();
     });
 
+    it('does not carry ctx-bound callbacks into a parked socket', async () => {
+        // Regression: detachRuntimeOnly() parked the socket on globalThis while
+        // keeping the callbacks registered by Baileys — and those closed over
+        // the extension ctx. After a reload pi invalidates that ctx, so the
+        // first status update from the parked socket threw
+        // "This extension ctx is stale after session replacement or reload"
+        // and crashed pi.
+        const { service } = await boot();
+
+        service.setStatusCallback(vi.fn());
+        service.setIncomingMessageRecorder(vi.fn());
+        service.setQRCodeCallback(vi.fn());
+
+        service.detachRuntimeOnly();
+
+        const parked = (globalThis as any).__whatsappPiDetachedSocket;
+        expect(parked).toBeDefined();
+        // The old, ctx-bound callbacks must not survive the park.
+        expect(parked.onStatusUpdate).toBeUndefined();
+        expect(parked.onIncomingMessageRecorded).toBeUndefined();
+        expect(parked.onQRCode).toBeUndefined();
+        // State worth carrying is kept.
+        expect(parked.socket).toBeDefined();
+        expect(typeof parked.storageRoot).toBe('string');
+        expect(parked.pendingStatus).toBeDefined();
+
+        delete (globalThis as any).__whatsappPiDetachedSocket;
+    });
+
+    it('refuses to adopt a parked socket that is already closed', async () => {
+        // A socket can die while no runtime is watching it. Adopting it made the
+        // service think it was connected while every send failed.
+        const { service } = await boot();
+        const socket = baileysMocks.sockets[0];
+        socket.ws = { readyState: 3, isClosed: true };
+
+        service.detachRuntimeOnly();
+        // Simulate the dead socket being parked: restore the reference the
+        // real detach would have produced before the ws died.
+        (globalThis as any).__whatsappPiDetachedSocket.socket = socket;
+
+        const service2 = new (service.constructor as any)(
+            (service as any).sessionManager
+        );
+        expect(service2.adoptDetachedSocket()).toBe(false);
+        expect(socket.end).toHaveBeenCalled();
+
+        delete (globalThis as any).__whatsappPiDetachedSocket;
+    });
+
+    it('re-binds adopted socket listeners to the new runtime', async () => {
+        const { service } = await boot();
+        const socket = baileysMocks.sockets[0];
+        service.detachRuntimeOnly();
+        (globalThis as any).__whatsappPiDetachedSocket.socket = socket;
+
+        const service2 = new (service.constructor as any)(
+            (service as any).sessionManager
+        );
+        expect(service2.adoptDetachedSocket()).toBe(true);
+        // Old listeners dropped, fresh ones registered on the adopting runtime.
+        expect(socket.ev.removeAllListeners).toHaveBeenCalledWith('messages.upsert');
+        expect(socket.ev.removeAllListeners).toHaveBeenCalledWith('connection.update');
+        expect(socket.ev.on).toHaveBeenCalledWith('messages.upsert', expect.any(Function));
+        expect(socket.ev.on).toHaveBeenCalledWith('connection.update', expect.any(Function));
+
+        delete (globalThis as any).__whatsappPiDetachedSocket;
+    });
+
     it('start() is a no-op while a reconnect is already in flight', async () => {
         vi.useFakeTimers();
         const { service } = await boot();

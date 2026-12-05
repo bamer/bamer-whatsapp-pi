@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.18.4] - 2026-12-05
+
+### Fixed
+- **Reload no longer crashes pi with "This extension ctx is stale after session replacement or reload"**: `detachRuntimeOnly()` parks the live Baileys socket on `globalThis` across a reload, but the socket's listeners had already captured the previous runtime's callbacks — and those closed over the extension ctx, which pi invalidates the moment the session is replaced. The first status update from the parked socket therefore called `ctx.ui.setStatus()` on a revoked ctx and pi threw. The parked payload no longer carries ctx-bound callbacks (only connection state plus the pending status), and `adoptDetachedSocket()` now re-binds the socket's `messages.upsert` / `connection.update` listeners to the adopting runtime before returning.
+- **A parked socket is only adopted while it is still alive**: a socket can die while no runtime is watching it. Adoption used to accept it unconditionally, leaving the service thinking it was connected while every send failed. A dead parked socket is now ended and discarded, so a fresh connect happens instead.
+
 ## [1.18.3] - 2026-12-05
 
 ### Fixed

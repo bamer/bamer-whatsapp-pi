@@ -150,6 +150,8 @@ export class WhatsAppService {
     private sessionManager: SessionManager;
     private messageSender: MessageSender;
     private isReconnecting = false;
+    /** Options of the current start() call, needed when re-binding adopted listeners. */
+    private startOptions: WhatsAppStartOptions = {};
     private reconnectAttempts = 0;
     private verboseMode = false;
     private onIncomingMessageRecorded?: (message: IncomingMessage) => void | Promise<void>;
@@ -600,6 +602,7 @@ export class WhatsAppService {
 
     async start(options: WhatsAppStartOptions = {}) {
         this.intentionalStop = false;
+        this.startOptions = options;
         if (this.isReconnecting) return;
         // Re-entrant start() used to cleanupSocket() unconditionally, tearing
         // down a healthy connection whenever a second start raced in. Guard on a
@@ -698,17 +701,21 @@ export class WhatsAppService {
      */
     detachRuntimeOnly() {
         if (!this.socket) return;
+        // The socket's Baileys listeners already captured this runtime's
+        // callbacks. Those callbacks close over the extension ctx, which pi
+        // invalidates the moment the session is replaced ('reload'): calling
+        // ctx.ui.setStatus() from a parked socket throws
+        // "This extension ctx is stale after session replacement or reload".
+        // So re-wrap the callbacks to the state only — never to the old ctx —
+        // and let the adopting runtime install its own.
         (globalThis as Record<string, unknown>).__whatsappPiDetachedSocket = {
             socket: this.socket,
             everConnected: this.everConnected,
             reconnectAttempts: this.reconnectAttempts,
-            onIncomingMessageRecorded: this.onIncomingMessageRecorded,
-            onStatusUpdate: this.onStatusUpdate,
-            onQRCode: this.onQRCode,
-            saveCreds: this.saveCreds,
+            // Deliberately NOT carried over: they are bound to the old ctx.
+            pendingStatus: this.sessionManager.getStatus(),
             storageRoot: createStoragePaths().root,
         };
-        // Detach listeners owned by this runtime only; the socket stays open.
         this.onStatusUpdate = undefined;
         this.onQRCode = undefined;
         this.onIncomingMessageRecorded = undefined;
@@ -724,15 +731,46 @@ export class WhatsAppService {
         const parked = (globalThis as Record<string, any>).__whatsappPiDetachedSocket;
         if (!parked?.socket) return false;
         if (parked.storageRoot !== createStoragePaths().root) return false;
+        // A parked socket may have died while no runtime was watching it: only
+        // adopt a live one, otherwise bury it and let a fresh connect happen.
         this.socket = parked.socket;
+        if (!this.isSocketUsable()) {
+            this.socket = undefined;
+            (globalThis as Record<string, unknown>).__whatsappPiDetachedSocket = undefined;
+            try {
+                parked.socket.end?.(undefined);
+            } catch {
+                // Best-effort teardown of the dead socket.
+            }
+            return false;
+        }
         this.everConnected = Boolean(parked.everConnected);
         this.reconnectAttempts = parked.reconnectAttempts ?? 0;
-        this.onIncomingMessageRecorded = parked.onIncomingMessageRecorded;
-        this.onStatusUpdate = parked.onStatusUpdate;
-        this.onQRCode = parked.onQRCode;
-        this.saveCreds = parked.saveCreds;
+        // The Baileys listeners still reference the OLD runtime's callbacks.
+        // Re-bind them to this runtime so no stale ctx is ever called.
+        this.rebindSocketListeners();
         (globalThis as Record<string, unknown>).__whatsappPiDetachedSocket = undefined;
         return true;
+    }
+
+    /**
+     * Point the adopted socket's listeners at this runtime's callbacks.
+     *
+     * Baileys handlers were registered by the previous runtime and close over
+     * its callbacks, which in turn close over a revoked ctx. Replacing them
+     * with this runtime's handlers is what keeps ctx calls safe after a reload.
+     */
+    private rebindSocketListeners(): void {
+        const socket = this.socket;
+        if (!socket) return;
+        socket.ev.removeAllListeners('messages.upsert');
+        socket.ev.on('messages.upsert', (event: any) => {
+            this.handleIncomingMessages(event);
+        });
+        socket.ev.removeAllListeners('connection.update');
+        socket.ev.on('connection.update', (update: any) => {
+            void this.handleConnectionUpdate(update, this.startOptions);
+        });
     }
 
     private async handleConnectionOpen() {
