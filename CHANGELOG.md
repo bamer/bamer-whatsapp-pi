@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.18.5] - 2026-12-05
+
+### Changed
+- **Release bump so every deployed pi instance can pick the fixes up through the normal channel**: the previous entries (1.18.1 config-authoritative state, 1.18.2 Stream Errored 500 retry, 1.18.3 removal tombstones, 1.18.4 reload ctx-crash) are now published as a single versioned release. Update on each machine with `pi update --extensions` — nothing needs to be applied to a local install by hand.
+
 ## [1.18.4] - 2026-12-05
 
 ### Fixed
