@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.18.6] - 2026-12-06
+
+### Fixed
+- **A connection that silently died no longer looks healthy**: WhatsApp can drop the underlying WebSocket without a `connection.update(close)` ever reaching Baileys. The service kept its socket object, the persisted status stayed `connected`, the footer said "connected", and every send failed with `Connection Closed` — for hours, with nothing in the log. Three independent guards now cover that gap:
+  - **Handshake timeout**: a `start()` that has not reached `open` after 20 s is declared failed (`Handshake timeout after 20000ms — <socket state>`), the dead socket is torn down, the status is set to `disconnected` and the backoff loop takes over. Previously `start()` returned as soon as the socket *object* existed, so a stuck handshake looked like success forever.
+  - **Transport watchdog**: while the service believes it is connected, the transport is probed every 30 s. A dead WebSocket triggers `[watchdog] dead transport detected (strike N) — <socket state>` and a reconnect instead of silent failure.
+  - **Send path checks the transport**: `waitIfOffline()` used to trust the persisted `status` field only. It now also requires `isTransportHealthy()`, so an obviously dead transport fails fast instead of burning three retries that were never going to work.
+- **`isSocketUsable()` no longer assumes an unknown transport is usable**: a socket with no `ws`, or a `ws` exposing no `readyState`, used to return `true` — which also made `start()` skip a needed reconnect. It now prefers Baileys' `isOpen` getter, treats an unknown transport as unusable, and logs `[socket-health]` when it has to guess.
+- **Every silently swallowed error is now journaled**: nine `catch {}` blocks in `whatsapp.service.ts` (`reconnect-attempt`, `start-createSocket`, `cleanup-end`, `sync-group-alias`, `write-connection-lock`, `remove-connection-lock`, `discard-dead-detached-socket`, `qr-welcome-send`) log through `logSwallowed()`, producing greppable `[swallowed:<scope>] <ErrorName>: <message>` lines. Failing to persist credentials on shutdown is now always logged too, not just in verbose mode — losing creds forces a re-pair.
+- **Reconnect decisions are visible**: every schedule logs `Reconnect scheduled: attempt=N, delay=Xms`, and suppressed or abandoned reconnects log why. A retry loop can no longer be mistaken for a healthy connection.
+
 ## [1.18.5] - 2026-12-05
 
 ### Changed

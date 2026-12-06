@@ -33,7 +33,15 @@ export class MessageSender {
      */
     private async waitIfOffline(timeoutMs: number = 30000): Promise<void> {
         const start = Date.now();
-        while (this.whatsappService.getStatus() !== 'connected') {
+        // Status is a persisted field, not a transport fact: a socket can be
+        // dead while status still reads 'connected'. Require both, so an
+        // obviously dead transport fails fast instead of burning retries.
+        while (
+            this.whatsappService.getStatus() !== 'connected' ||
+            // Optional call: minimal test doubles may not expose the probe.
+            (typeof this.whatsappService.isTransportHealthy === 'function' &&
+                !this.whatsappService.isTransportHealthy())
+        ) {
             if (Date.now() - start > timeoutMs) {
                 throw new WhatsAppError('TIMEOUT', t('message.sender.timeout'));
             }

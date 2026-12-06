@@ -145,6 +145,10 @@ export class WhatsAppService {
     private logger?: WhatsAppPiLogger;
     private static readonly INITIAL_RECONNECT_DELAY_MS = 5_000;
     private static readonly MAX_RECONNECT_DELAY_MS = 120_000;
+    /** How long a socket may stay 'connecting' before we declare it dead. */
+    private static readonly HANDSHAKE_TIMEOUT_MS = 20_000;
+    /** How often a live connection is checked for a silently dead transport. */
+    private static readonly WATCHDOG_INTERVAL_MS = 30_000;
 
     private socket?: WhatsAppSocketLike;
     private sessionManager: SessionManager;
@@ -158,6 +162,14 @@ export class WhatsAppService {
     private saveCreds?: () => Promise<void>;
     private restoreBaileysConsoleFilter?: () => void;
     private reconnectTimeout?: ReturnType<typeof setTimeout>;
+    /** Guard for a socket that never reaches 'open' after start(). */
+    private handshakeTimeout?: ReturnType<typeof setTimeout>;
+    /** Timestamp of the current start() attempt, for diagnostics. */
+    private lastStartAt?: number;
+    /** Periodic transport liveness check while the service believes it is connected. */
+    private watchdogInterval?: ReturnType<typeof setInterval>;
+    /** Consecutive watchdog failures, for diagnostics. */
+    private watchdogStrikes = 0;
     private intentionalStop = false;
     private onQRCode?: (qr: string) => void;
     private onMessage?: (m: MessagesUpsertEvent) => void;
@@ -313,6 +325,62 @@ export class WhatsAppService {
         return '';
     }
 
+    /**
+     * Watch a "connected" service for a transport that died without an event.
+     *
+     * WhatsApp sometimes drops the underlying socket without a close event
+     * reaching Baileys; the service then keeps its socket object, status stays
+     * 'connected', and every send fails with "Connection Closed". This watchdog
+     * is the only place that notices.
+     */
+    private startWatchdog(options: WhatsAppStartOptions) {
+        this.clearWatchdog();
+        this.watchdogStrikes = 0;
+        this.watchdogInterval = setInterval(() => {
+            if (this.intentionalStop) return;
+            if (!this.socket) return;
+            if (this.isSocketUsable()) {
+                this.watchdogStrikes = 0;
+                return;
+            }
+            this.watchdogStrikes++;
+            fileLog(`[WhatsApp-Pi] [watchdog] dead transport detected (strike ${this.watchdogStrikes}) — ${this.describeSocketHealth()}`);
+            this.cleanupSocket();
+            this.isReconnecting = false;
+            void this.sessionManager.setStatus('disconnected');
+            this.onStatusUpdate?.(t('service.whatsapp.disconnected'));
+            this.scheduleReconnect(options);
+        }, WhatsAppService.WATCHDOG_INTERVAL_MS);
+        // Never keep the process alive just for the watchdog.
+        this.watchdogInterval.unref?.();
+    }
+
+    private clearWatchdog() {
+        if (this.watchdogInterval) {
+            clearInterval(this.watchdogInterval);
+            this.watchdogInterval = undefined;
+        }
+    }
+
+    /** Public health probe used by the send path before attempting a message. */
+    public isTransportHealthy(): boolean {
+        return this.isSocketUsable();
+    }
+
+    /**
+     * Log an error that the code deliberately swallows.
+     *
+     * These catches keep the service resilient, but when one of them fires the
+     * log used to stay silent — which is exactly how a socket died unnoticed
+     * for hours. Never silent again: prefix makes them greppable.
+     */
+    private logSwallowed(scope: string, error: unknown): void {
+        const detail = error instanceof Error
+            ? `${error.name}: ${error.message}`
+            : String(error);
+        fileLog(`[WhatsApp-Pi] [swallowed:${scope}] ${detail}`);
+    }
+
     private clearReconnectTimeout() {
         if (this.reconnectTimeout) {
             clearTimeout(this.reconnectTimeout);
@@ -326,18 +394,28 @@ export class WhatsAppService {
     }
 
     private scheduleReconnect(options: WhatsAppStartOptions) {
-        if (this.intentionalStop) return;
+        if (this.intentionalStop) {
+            fileLog('[WhatsApp-Pi] Reconnect suppressed: intentional stop in progress');
+            return;
+        }
         this.isReconnecting = true;
         this.reconnectAttempts++;
         const delay = this.getReconnectDelayMs();
         this.onStatusUpdate?.(t('service.whatsapp.reconnecting'));
         this.clearReconnectTimeout();
+        // Every scheduling decision is journaled: a silent retry loop can look
+        // like a healthy connection from the outside.
+        fileLog(`[WhatsApp-Pi] Reconnect scheduled: attempt=${this.reconnectAttempts}, delay=${delay}ms`);
         this.reconnectTimeout = setTimeout(async () => {
             this.isReconnecting = false;
-            if (this.intentionalStop) return;
+            if (this.intentionalStop) {
+                fileLog('[WhatsApp-Pi] Reconnect abandoned: intentional stop in progress');
+                return;
+            }
             try {
                 await this.start(options);
-            } catch {
+            } catch (error) {
+                this.logSwallowed('reconnect-attempt', error);
                 if (!this.intentionalStop) {
                     this.scheduleReconnect(options);
                 }
@@ -345,19 +423,74 @@ export class WhatsAppService {
         }, delay);
     }
 
-    /** True when the socket still has an open, usable connection. */
+    /**
+     * True when the socket still has an open, usable connection.
+     *
+     * Baileys' WebSocketClient exposes isOpen/isClosed/isClosing computed from
+     * the underlying ws readyState. Treating a missing/unknown transport as
+     * usable is how a dead socket kept passing the guard: prefer a false
+     * negative (fresh reconnect) over a false positive (silent dead socket).
+     */
     private isSocketUsable(): boolean {
         const socket = this.socket as any;
         if (!socket) return false;
-        // Baileys keeps the ws reference; a closed/failed one is unusable.
         const ws = socket.ws;
-        if (!ws) return true; // older shape: can't tell, assume usable
+        if (!ws) {
+            fileLog('[WhatsApp-Pi] [socket-health] socket has no ws transport — treating as unusable');
+            return false;
+        }
+        if (typeof ws.isOpen === 'boolean') return ws.isOpen;
         if (ws.isClosed || ws.isClosing) return false;
-        return ws.readyState === undefined || ws.readyState === 1; // OPEN
+        if (typeof ws.readyState === 'number') return ws.readyState === 1; // OPEN
+        fileLog('[WhatsApp-Pi] [socket-health] ws transport exposes no readyState — treating as unusable');
+        return false;
+    }
+
+    /** Human-readable transport state, for diagnostics only. */
+    private describeSocketHealth(): string {
+        const socket = this.socket as any;
+        if (!socket) return 'socket=absent';
+        const ws = socket.ws;
+        if (!ws) return 'socket=present,ws=absent';
+        const parts = [
+            `readyState=${typeof ws.readyState === 'number' ? ws.readyState : '?'}`,
+            `isOpen=${String(ws.isOpen)}`,
+            `isClosed=${String(ws.isClosed)}`,
+            `isConnecting=${String(ws.isConnecting)}`,
+        ];
+        return `socket=present,${parts.join(',')}`;
+    }
+
+    private clearHandshakeTimeout() {
+        if (this.handshakeTimeout) {
+            clearTimeout(this.handshakeTimeout);
+            this.handshakeTimeout = undefined;
+        }
+    }
+
+    /**
+     * A start() that never reaches 'open' used to leave the service believing
+     * it was connected forever: no timeout, no retry, no log. Arm a timer that
+     * declares the attempt failed and hands over to the backoff loop.
+     */
+    private armHandshakeTimeout(options: WhatsAppStartOptions) {
+        this.clearHandshakeTimeout();
+        this.handshakeTimeout = setTimeout(() => {
+            if (this.intentionalStop) return;
+            if (this.everConnected && this.isSocketUsable()) return;
+            fileLog(`[WhatsApp-Pi] Handshake timeout after ${WhatsAppService.HANDSHAKE_TIMEOUT_MS}ms — ${this.describeSocketHealth()}`);
+            this.cleanupSocket();
+            this.isReconnecting = false;
+            void this.sessionManager.setStatus('disconnected');
+            this.onStatusUpdate?.(t('service.whatsapp.disconnected'));
+            this.scheduleReconnect(options);
+        }, WhatsAppService.HANDSHAKE_TIMEOUT_MS);
     }
 
     private cleanupSocket() {
         this.clearReconnectTimeout();
+        this.clearHandshakeTimeout();
+        this.clearWatchdog();
 
         if (!this.socket) {
             return;
@@ -371,8 +504,8 @@ export class WhatsAppService {
 
         try {
             this.socket.end(undefined);
-        } catch {
-            // Best-effort cleanup
+        } catch (error) {
+            this.logSwallowed('cleanup-end', error);
         }
 
         this.socket = undefined;
@@ -444,8 +577,10 @@ export class WhatsAppService {
             if (!stored.name || stored.name === previousSubject) {
                 void this.sessionManager.setAllowedGroupAlias(groupJid, subject);
             }
-        } catch {
-            // Alias sync is best-effort — never break group metadata handling.
+        } catch (error) {
+            // Alias sync must never break group metadata handling, but a failing
+            // alias is worth knowing about: it shows up as a wrong group name.
+            this.logSwallowed('sync-group-alias', error);
         }
     }
 
@@ -603,14 +738,20 @@ export class WhatsAppService {
     async start(options: WhatsAppStartOptions = {}) {
         this.intentionalStop = false;
         this.startOptions = options;
-        if (this.isReconnecting) return;
+        if (this.isReconnecting) {
+            fileLog('[WhatsApp-Pi] start() ignored: reconnect already in flight');
+            return;
+        }
         // Re-entrant start() used to cleanupSocket() unconditionally, tearing
         // down a healthy connection whenever a second start raced in. Guard on a
         // *live* socket only: a socket left behind by a failed attempt must be
         // replaced, otherwise the retry is a silent no-op.
-        if (this.socket && this.isSocketUsable()) {
-            return;
+        if (this.socket) {
+            const usable = this.isSocketUsable();
+            fileLog(`[WhatsApp-Pi] start(): existing socket detected (${this.describeSocketHealth()}) → ${usable ? 'reusing' : 'replacing'}`);
+            if (usable) return;
         }
+        this.lastStartAt = Date.now();
         this.onStatusUpdate?.(t('service.whatsapp.connecting'));
 
         this.cleanupSocket();
@@ -631,7 +772,9 @@ export class WhatsAppService {
             this.setSocket(socket);
             this.registerSocketListeners(socket, options, this.saveCreds ?? (async () => {}));
             socketInitialized = true;
+            this.armHandshakeTimeout(options);
         } catch (error) {
+            this.logSwallowed('start-createSocket', error);
             if (!this.verboseMode) {
                 console.log = originalConsoleLog;
                 console.warn = originalConsoleWarn;
@@ -678,8 +821,9 @@ export class WhatsAppService {
     private writeConnectionLock() {
         try {
             writeFileSync(createStoragePaths().root + '/connection.lock', JSON.stringify({ pid: process.pid, ts: Date.now() }));
-        } catch {
-            // Lock write is best-effort.
+        } catch (error) {
+            // A missing lock lets a second instance grab the connection.
+            this.logSwallowed('write-connection-lock', error);
         }
     }
 
@@ -688,8 +832,9 @@ export class WhatsAppService {
             const lockPath = createStoragePaths().root + '/connection.lock';
             const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as { pid?: number };
             if (lock.pid === process.pid) unlinkSync(lockPath);
-        } catch {
-            // No lock or unreadable — nothing to remove.
+        } catch (error) {
+            // Usually "no lock file", which is fine; anything else is not.
+            this.logSwallowed('remove-connection-lock', error);
         }
     }
 
@@ -737,10 +882,11 @@ export class WhatsAppService {
         if (!this.isSocketUsable()) {
             this.socket = undefined;
             (globalThis as Record<string, unknown>).__whatsappPiDetachedSocket = undefined;
+            fileLog('[WhatsApp-Pi] Detached socket is dead — discarded instead of adopted');
             try {
                 parked.socket.end?.(undefined);
-            } catch {
-                // Best-effort teardown of the dead socket.
+            } catch (error) {
+                this.logSwallowed('discard-dead-detached-socket', error);
             }
             return false;
         }
@@ -780,11 +926,13 @@ export class WhatsAppService {
         this.isReconnecting = false;
         this.reconnectAttempts = 0;
         this.clearReconnectTimeout();
+        this.clearHandshakeTimeout();
         await this.saveCreds?.();
         await this.sessionManager.markAuthStateAvailable();
         await this.sessionManager.setStatus('connected');
         this.writeConnectionLock();
         this.onStatusUpdate?.(t('service.whatsapp.connected'));
+        this.startWatchdog(this.startOptions);
 
         // Sync real group names (subjects) right after connecting so display
         // never falls back to stale/incorrect local aliases.
@@ -809,8 +957,10 @@ export class WhatsAppService {
         try {
             await this.socket?.sendMessage(selfJid, { text: t('service.whatsapp.qrWelcomeMessage') });
             await this.sessionManager.markQrWelcomeSent();
-        } catch {
-            // Best-effort — welcome send failure must not abort the session.
+        } catch (error) {
+            // Welcome send failure must not abort the session, but it is the
+            // first proof that an outgoing path is broken.
+            this.logSwallowed('qr-welcome-send', error);
         }
     }
 
@@ -1211,12 +1361,12 @@ const messageOptions: any = { text };
         try {
             await this.saveCreds?.();
         } catch (error) {
-            if (this.verboseMode) {
-                fileLog(t('service.whatsapp.failedPersistAuthState') + ' ' + error);
-            }
+            // Losing creds on shutdown forces a re-pair later: always visible.
+            fileLog(t('service.whatsapp.failedPersistAuthState') + ' ' + error);
         }
 
         this.cleanupSocket();
+        this.clearHandshakeTimeout();
         this.isReconnecting = false;
         // A spectator session (started while another pi holds the WhatsApp
         // connection) never owned the socket: its shutdown must not write

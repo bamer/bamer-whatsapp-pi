@@ -29,6 +29,7 @@ const baileysMocks = vi.hoisted(() => {
             sendPresenceUpdate: vi.fn().mockResolvedValue(undefined),
             groupMetadata: vi.fn().mockResolvedValue({ id: 'g@g.us', participants: [{ id: 'a@s.whatsapp.net' }] }),
             end: vi.fn(),
+            ws: { isOpen: true, isClosed: false, isClosing: false, isConnecting: false, readyState: 1 },
             ev: {
                 on: vi.fn((event: string, handler: (event: any) => Promise<void>) => {
                     handlers.set(event, handler);

@@ -14,7 +14,8 @@ const baileysMocks = vi.hoisted(() => {
                 }),
                 removeAllListeners: vi.fn()
             },
-            end: vi.fn()
+            end: vi.fn(),
+            ws: { isOpen: true, isClosed: false, isClosing: false, isConnecting: false, readyState: 1 },
         };
         sockets.push(socket);
         return socket;

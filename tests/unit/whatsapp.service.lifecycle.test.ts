@@ -34,6 +34,7 @@ const baileysMocks = vi.hoisted(() => {
             }),
             groupFetchAllParticipating: vi.fn().mockResolvedValue({}),
             end: vi.fn(),
+            ws: { isOpen: true, isClosed: false, isClosing: false, isConnecting: false, readyState: 1 },
             ev: {
                 on: vi.fn((event: string, handler: (event: any) => Promise<void>) => {
                     handlers.set(event, handler);
@@ -936,5 +937,77 @@ describe('WhatsAppService — accessors & verbose paths', () => {
 
         await service.stop();
     });;
+
+    it('declares a start() that never reaches open as failed, then reconnects', async () => {
+        // The incident: start() created a socket, the handshake silently never
+        // completed, and the service believed it was connected forever — no
+        // timeout, no retry, no log.
+        vi.useFakeTimers();
+        const { WhatsAppService } = await import('../../src/services/whatsapp.service.ts');
+        const sessionManager = createSessionManager();
+        const service = new WhatsAppService(sessionManager as any);
+        await service.start();
+
+        const socket = baileysMocks.sockets[0];
+        // Transport never opens.
+        socket.ws = { isOpen: false, isClosed: false, isClosing: false, isConnecting: true, readyState: 0 };
+
+        fsMocks.appendFileSync.mockClear();
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        const logs = fsMocks.appendFileSync.mock.calls.map((c: any[]) => String(c[1])).join('\n');
+        expect(logs).toContain('Handshake timeout');
+        expect(sessionManager.setStatus).toHaveBeenCalledWith('disconnected');
+        // A retry was scheduled rather than giving up.
+        expect(logs).toContain('Reconnect scheduled');
+        await service.stop();
+    });
+
+    it('watchdog detects a transport that died without a close event', async () => {
+        vi.useFakeTimers();
+        const { WhatsAppService } = await import('../../src/services/whatsapp.service.ts');
+        const sessionManager = createSessionManager();
+        const service = new WhatsAppService(sessionManager as any);
+        await service.start();
+
+        const socket = baileysMocks.sockets[0];
+        await socket.handlers.get('connection.update')!({ connection: 'open' });
+
+        // WhatsApp drops the ws with no connection.update(close) reaching us.
+        socket.ws = { isOpen: false, isClosed: true, isClosing: false, isConnecting: false, readyState: 3 };
+
+        fsMocks.appendFileSync.mockClear();
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        const logs = fsMocks.appendFileSync.mock.calls.map((c: any[]) => String(c[1])).join('\n');
+        expect(logs).toContain('[watchdog] dead transport detected');
+        expect(logs).toContain('Reconnect scheduled');
+        expect(sessionManager.setStatus).toHaveBeenCalledWith('disconnected');
+        await service.stop();
+    });
+
+    it('isTransportHealthy is false when the ws transport is dead', async () => {
+        const { WhatsAppService } = await import('../../src/services/whatsapp.service.ts');
+        const sessionManager = createSessionManager();
+        const service = new WhatsAppService(sessionManager as any);
+        await service.start();
+        const socket = baileysMocks.sockets[0];
+        expect(service.isTransportHealthy()).toBe(true);
+
+        socket.ws = { isOpen: false, isClosed: true, isClosing: false, isConnecting: false, readyState: 3 };
+        expect(service.isTransportHealthy()).toBe(false);
+        await service.stop();
+    });
+
+    it('treats a socket with no ws transport as unusable', async () => {
+        const { WhatsAppService } = await import('../../src/services/whatsapp.service.ts');
+        const sessionManager = createSessionManager();
+        const service = new WhatsAppService(sessionManager as any);
+        await service.start();
+        const socket = baileysMocks.sockets[0];
+        delete (socket as any).ws;
+        expect(service.isTransportHealthy()).toBe(false);
+        await service.stop();
+    });
 
 });
