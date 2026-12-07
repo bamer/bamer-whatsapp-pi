@@ -319,4 +319,82 @@ describe('WhatsAppService Filtering', () => {
         });
     });
 
+    describe('Duplicate delivery dedupe', () => {
+        // WhatsApp delivers one photo twice — a downscaled copy and the full
+        // resolution one — under two different IDs but with an identical
+        // timestamp. Both used to reach onMessage, starting two assistant
+        // turns for a single photo Ben sent.
+        it('drops the second copy of the same photo even with a different id and size', async () => {
+            const callback = vi.fn();
+            whatsappService.setMessageCallback(callback);
+            await sessionManager.setStatus('connected');
+            await sessionManager.addNumber('33684136128');
+
+            const base = {
+                key: {
+                    remoteJid: '33684136128@s.whatsapp.net',
+                    fromMe: true,
+                    participant: '33684136128@s.whatsapp.net',
+                },
+                message: { imageMessage: { mimetype: 'image/jpeg' } },
+                messageTimestamp: 1796635057,
+            };
+
+            await whatsappService.handleIncomingMessages({
+                type: 'notify',
+                messages: [{ ...base, key: { ...base.key, id: 'ACC44C74B55C8E87C7BA779EF183261A' } }],
+            });
+            await whatsappService.handleIncomingMessages({
+                type: 'append',
+                messages: [{ ...base, key: { ...base.key, id: 'AC8361A399C72BC7B1849E6C6960E07B' } }],
+            });
+
+            expect(callback).toHaveBeenCalledTimes(1);
+        });
+
+        it('still delivers two genuinely different messages sent in the same second', async () => {
+            const callback = vi.fn();
+            whatsappService.setMessageCallback(callback);
+            await sessionManager.setStatus('connected');
+            await sessionManager.addNumber('33684136128');
+
+            for (const text of ['First', 'Second']) {
+                await whatsappService.handleIncomingMessages({
+                    messages: [{
+                        key: {
+                            remoteJid: '33684136128@s.whatsapp.net',
+                            fromMe: true,
+                            id: `ID-${text}`,
+                        },
+                        message: { conversation: text },
+                        messageTimestamp: 1796635057,
+                    }],
+                });
+            }
+
+            expect(callback).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not cache a delivery rejected by the allow list', async () => {
+            const callback = vi.fn();
+            whatsappService.setMessageCallback(callback);
+            await sessionManager.setStatus('connected');
+
+            const message = {
+                key: { remoteJid: '999999@s.whatsapp.net', fromMe: true, id: 'X1' },
+                message: { conversation: 'Hello' },
+                messageTimestamp: 1796635057,
+            };
+
+            // Blocked: sender is not allowed yet.
+            await whatsappService.handleIncomingMessages({ messages: [message] });
+            expect(callback).not.toHaveBeenCalled();
+
+            // Allowed now — the same text must NOT be treated as a duplicate.
+            await sessionManager.addNumber('999999');
+            await whatsappService.handleIncomingMessages({ messages: [message] });
+            expect(callback).toHaveBeenCalledTimes(1);
+        });
+    });
+
 });

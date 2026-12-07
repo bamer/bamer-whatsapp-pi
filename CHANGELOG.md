@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.7] - 2026-12-07
+
+### Fixed
+- **One WhatsApp message no longer triggers two assistant turns**: WhatsApp delivers a single message twice — a downscaled copy and a full-resolution copy — under **two different message IDs** but with an identical timestamp, caption and author. The handler deduplicated on the message ID alone, so both copies passed, `onMessage` fired twice, and every photo Ben sent from his phone started two parallel turns (visible as duplicated answers in the group). Deliveries are now deduplicated on the coordinates that stay identical across the two copies — chat, direction, author, timestamp and text — with a 120 s TTL so the cache stays bounded.
+- **The dedupe never poisons the cache**: the signature is only recorded once the message is actually dispatched. A delivery rejected by the allow list is not remembered, so a legitimate later re-send of the same text is still delivered. Previously a blocked copy would have swallowed the allowed one.
+- **`messages.upsert` carries a `type` again**: Baileys sends `type: 'notify'` for live deliveries and `'append'` for replayed ones. The field was declared away in the local interface, which is what made the two deliveries indistinguishable; the skip reason is now logged as `Skipped: duplicate delivery (type=..., id=...)`.
+
 ## [1.18.6] - 2026-12-06
 
 ### Fixed

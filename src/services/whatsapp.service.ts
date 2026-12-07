@@ -82,6 +82,15 @@ interface IncomingMessageLike {
 
 interface MessagesUpsertEvent {
     messages?: IncomingMessageLike[];
+    /**
+     * 'notify' = live delivery, 'append' = replayed/history copy.
+     *
+     * Baileys emits the SAME message twice — once live and once through the
+     * history/append path — with two DIFFERENT message IDs. Keying dedupe on
+     * the ID alone therefore never merged them, and every photo Ben sent
+     * started two assistant turns.
+     */
+    type?: 'append' | 'notify' | string;
 }
 
 /** Baileys v7 Contact type — see https://github.com/whiskeysockets/baileys/blob/master/src/Types/Contact.ts */
@@ -193,6 +202,15 @@ export class WhatsAppService {
     private msgRetryCounterCache: Map<string, unknown> = new Map();
     /** Placeholder-resend cache for undecryptable messages (Baileys CacheStore contract). */
     private placeholderResendCache: Map<string, unknown> = new Map();
+    /**
+     * Delivery signatures already handled, with their timestamp.
+     *
+     * Baileys can deliver one message several times under different IDs (live
+     * 'notify' plus a replayed 'append' copy). Dedupe on the ID was blind to
+     * that, so the same photo triggered duplicate assistant turns.
+     */
+    private recentDeliveries: Map<string, number> = new Map();
+    private static readonly DELIVERY_DEDUPE_TTL_MS = 120_000;
     private contactsService: ContactsService;
 
     constructor(sessionManager: SessionManager) {
@@ -1115,6 +1133,69 @@ export class WhatsAppService {
         });
     }
 
+    /**
+     * True when this delivery is a repeat of one already handled.
+     *
+     * The signature deliberately excludes the message ID *and* the media
+     * descriptors. WhatsApp delivers one photo twice: once as a downscaled
+     * copy and once at full resolution (e.g. 1600x624 / 80 KB and
+     * 4000x1560 / 356 KB for the same shot), under two different IDs but with
+     * an identical timestamp and caption. Including either field would let the
+     * duplicate straight through, which is exactly what started two turns per
+     * photo. Chat + direction + author + timestamp + text is the coordinate
+     * set that stays identical across both deliveries.
+     */
+    private deliverySignature(
+        message: IncomingMessageLike,
+        remoteJid: string,
+        text: string,
+    ): string {
+        // Prune on every call so the map stays bounded on a long-lived socket.
+        const now = Date.now();
+        for (const [key, at] of this.recentDeliveries) {
+            if (now - at > WhatsAppService.DELIVERY_DEDUPE_TTL_MS) {
+                this.recentDeliveries.delete(key);
+            }
+        }
+
+        const author = message.key.participant ?? message.key.remoteJid ?? '';
+        return [
+            remoteJid,
+            String(message.key.fromMe),
+            author,
+            String(message.messageTimestamp ?? ''),
+            text,
+        ].join('|');
+    }
+
+    /**
+     * Check only — never marks the signature.
+     *
+     * Marking has to wait until the message is actually dispatched: a delivery
+     * that is rejected by the allow list must not poison the cache, otherwise
+     * a legitimate re-send of the same text would be dropped later.
+     */
+    private isDuplicateDelivery(
+        message: IncomingMessageLike,
+        remoteJid: string,
+        text: string,
+    ): boolean {
+        return this.recentDeliveries.has(
+            this.deliverySignature(message, remoteJid, text),
+        );
+    }
+
+    private rememberDelivery(
+        message: IncomingMessageLike,
+        remoteJid: string,
+        text: string,
+    ): void {
+        this.recentDeliveries.set(
+            this.deliverySignature(message, remoteJid, text),
+            Date.now(),
+        );
+    }
+
     public async handleIncomingMessages(payload: MessagesUpsertEvent) {
         fileLog(`[DEBUG] handleIncomingMessages called, status=${this.sessionManager.getStatus()}`);
         if (this.sessionManager.getStatus() !== 'connected') return;
@@ -1152,6 +1233,15 @@ export class WhatsAppService {
         }
 
         const text = this.extractText(message.message);
+
+        // Baileys re-delivers the same message under a different ID (live
+        // 'notify' copy plus a replayed 'append' copy). Both used to reach
+        // onMessage, so one photo produced two assistant turns.
+        if (this.isDuplicateDelivery(message, remoteJid, text)) {
+            fileLog(`[DEBUG] Skipped: duplicate delivery (type=${payload.type ?? 'unknown'}, id=${message.key.id ?? '?'})`);
+            return;
+        }
+
         if (this.isPiGeneratedMessage(text)) {
             fileLog(`[DEBUG] Skipped: isPiGeneratedMessage`);
             return;
@@ -1186,6 +1276,7 @@ export class WhatsAppService {
 
             this.lastRemoteJid = remoteJid;
             fileLog(`[DEBUG] Calling onMessage (group mode)`);
+            this.rememberDelivery(message, remoteJid, text);
             this.onMessage?.(payload);
             return;
         }
@@ -1198,6 +1289,7 @@ export class WhatsAppService {
 
         fileLog(`[DEBUG] Calling onMessage (direct mode), senderJid=${senderJid}`);
         this.lastRemoteJid = remoteJid;
+        this.rememberDelivery(message, remoteJid, text);
         this.onMessage?.(payload);
     }
 
