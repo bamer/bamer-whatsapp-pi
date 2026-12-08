@@ -235,3 +235,31 @@ npm test
 - Recents/history live in `~/.pi/agent/extensions/bamer-whatsapp-pi/recents/recents.json`.
 - The `~/.pi/agent/extensions/bamer-whatsapp-pi/` folder is **data only** (`auth/`, `recents/`, `config.json`, `contacts.json`, `whatsapp-medias/`, logs). Never place extension sources (`package.json`, `bamer-whatsapp-pi.ts`, `src/`) in it — see [Deploying / updating the extension](#deploying--updating-the-extension).
 - Session state, allow lists, and startup reconnects are persisted locally.
+
+## Saint calendar (scripts/saints.json)
+
+Local Église catholique saint calendar, 366 days, built from French
+Wikipedia raw wikitext.
+
+- Rebuild: `python3 scripts/build-saints.py` (all days) or
+  `python3 scripts/build-saints.py 12-09` (one day)
+- Source: `https://fr.wikipedia.org/w/index.php?title=<D>_<mois>&action=raw`
+- Why local: the usual nameday APIs (`api.abalin.net`) are unreachable, and
+  Nominis blocks scripted access. The 08:00 daily run must not depend on a
+  live third-party service, so the calendar is vendored as a JSON file and
+  rebuilt only on demand.
+- The parser matches headings by *words* (`catholique` + `orthodox`), not by
+  exact title: Wikipedia word order varies through the year
+  ("Catholiques et orthodoxes", "Saints des Églises catholiques et
+  orthodoxes", "Saints catholiques et orthodoxes du jour").
+- Wikimedia requires a descriptive User-Agent with contact info; a fake
+  Chrome UA returns HTTP 429. The script sends one and paces requests.
+
+### Daily helper
+
+`python3 scripts/daily-context.py [YYYY-MM-DD] [--birthdays FILE] [--text]`
+
+Prints the full date, the saint(s) of the day, the associated first names,
+and — when given a birthdays JSON from the People Graph — the contact
+birthdays today plus any contact whose first name matches today's names.
+`--text` emits the ready-to-paste message block.

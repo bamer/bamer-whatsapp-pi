@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.8] - 2026-12-08
+
+### Added
+- **Daily info now carries the full date, the saint of the day and contact birthdays** (Ben's request, for tomorrow's edition onwards). Two scripts, no live-API dependency at 08:00:
+  - `scripts/saints.json` — a vendored 366-day French saint calendar with the associated first names, so a name day can be flagged even when the name is not a saint's own name.
+  - `scripts/build-saints.py` — rebuilds that calendar from French Wikipedia raw wikitext. Heading matching is by *words* (`catholique` + `orthodox`), because Wikipedia's word order changes through the year ("Catholiques et orthodoxes", "Saints des Églises catholiques et orthodoxes", "Saints catholiques et orthodoxes du jour"); an exact-title match silently produced empty saint lists for most of the year. Sends the descriptive User-Agent Wikimedia requires (a fake Chrome UA gets HTTP 429), paces requests, and never overwrites a good calendar with a failed run.
+  - `scripts/daily-context.py` — prints the long date ("mercredi 9 décembre 2026"), the saint(s), the first names to wish, and — given a birthdays file from the People Graph — today's contact birthdays with the age they turn, plus any contact whose first name matches today's names. `--text` emits a ready-to-paste block.
+
 ## [1.18.7] - 2026-12-07
 
 ### Fixed
