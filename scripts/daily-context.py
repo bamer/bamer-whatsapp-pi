@@ -59,6 +59,7 @@ def build(day_key: str, birthdays: list[dict]) -> dict:
     for b in birthdays:
         bd = (b.get("birth_date") or "").strip()
         if len(bd) != 10:
+            # No birth date: still eligible for the name-day check below.
             continue
         try:
             bm, bdd = int(bd[5:7]), int(bd[8:10])
