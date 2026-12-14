@@ -170,6 +170,38 @@ describe('RecentsService', () => {
         await expect(service.getRecentConversations()).resolves.toEqual([]);
     });
 
+    it('keeps an outgoing media placeholder and shows it in the preview', async () => {
+        const service = new RecentsService(sessionManager as any);
+        await service.ensureInitialized();
+
+        // The label alone must survive the emoji strip: a media send with no
+        // caption is still a real message and must not be dropped.
+        await service.recordMessage({
+            messageId: 'MEDIA1',
+            senderNumber: '5511999998888@s.whatsapp.net',
+            text: '[Image]',
+            direction: 'outgoing',
+            timestamp: 1000
+        });
+
+        const persisted = JSON.parse(fsMocks.writeFile.mock.calls[0][1]);
+        expect(persisted.messagesBySender['+5511999998888'][0]).toEqual({
+            messageId: 'MEDIA1',
+            senderNumber: '+5511999998888',
+            text: '[Image]',
+            direction: 'outgoing',
+            timestamp: 1000000
+        });
+
+        await expect(service.getRecentConversations()).resolves.toEqual([
+            expect.objectContaining({
+                senderNumber: '+5511999998888',
+                lastMessagePreview: '[Image]',
+                lastMessageDirection: 'outgoing'
+            })
+        ]);
+    });
+
     it('strips emoji components without dropping adjacent text', async () => {
         const service = new RecentsService(sessionManager as any);
         await service.ensureInitialized();

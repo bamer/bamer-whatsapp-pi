@@ -290,6 +290,12 @@ const fallback = {
     "incoming.protocol.welcomeMessageRequest": "Welcome Message Request",
     "incoming.protocol.botFeedback": "Bot Feedback",
     "incoming.protocol.mediaNotification": "Media Notification",
+    // Outgoing media is recorded in the recents store with the same neutral
+    // label as incoming media: the direction field already tells the two
+    // apart, so the text only has to name the kind of media.
+    "outgoing.media.image": "[Image]",
+    "outgoing.media.video": "[Video]",
+    "outgoing.media.document": "[Document]",
     "incoming.media.image": "[Image]",
     "incoming.media.video": "[Video]",
     "incoming.media.audio": "[Audio Message]",

@@ -359,6 +359,80 @@ describe('whatsapp-pi tools', () => {
             expect(result.isError).toBe(true);
             expect(parseContent(result)).toEqual({ success: false, messageId: undefined, error: 'file not found' });
         });
+
+        it('records the outgoing media send in the recents store', async () => {
+            await pi.tools.get('send_wa_media').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net',
+                mediaPath: '/tmp/photo.jpg',
+                type: 'image',
+                caption: 'photo du jour'
+            });
+
+            expect(mocks.recentsService.recordMessage).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    messageId: 'MEDIA1',
+                    senderNumber: '+5511999998888',
+                    text: '[Image] photo du jour',
+                    direction: 'outgoing'
+                })
+            );
+        });
+
+        it.each([
+            ['image', '[Image]'],
+            ['video', '[Video]'],
+            ['document', '[Document]']
+        ] as const)('labels a %s send without caption', async (type, label) => {
+            await pi.tools.get('send_wa_media').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net',
+                mediaPath: '/tmp/file.bin',
+                type
+            });
+
+            expect(mocks.recentsService.recordMessage).toHaveBeenCalledWith(
+                expect.objectContaining({ text: label, direction: 'outgoing' })
+            );
+        });
+
+        it('keeps a group JID as the recents sender', async () => {
+            await pi.tools.get('send_wa_media').execute('tc', {
+                jid: '120363431078352783@g.us',
+                mediaPath: '/tmp/photo.jpg',
+                type: 'image'
+            });
+
+            expect(mocks.recentsService.recordMessage).toHaveBeenCalledWith(
+                expect.objectContaining({ senderNumber: '120363431078352783@g.us' })
+            );
+        });
+
+        it('does NOT record a media send that failed', async () => {
+            mocks.whatsappService.sendMediaMessage.mockResolvedValue({
+                success: false, error: 'file not found'
+            });
+
+            await pi.tools.get('send_wa_media').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net', mediaPath: '/nope.jpg', type: 'image'
+            });
+
+            expect(mocks.recentsService.recordMessage).not.toHaveBeenCalled();
+        });
+
+        it('resolves the recipient before sending and recording', async () => {
+            mocks.whatsappService.resolveOutboundRecipientJid.mockReturnValue('33684136128@s.whatsapp.net');
+
+            await pi.tools.get('send_wa_media').execute('tc', {
+                jid: '33684136128', mediaPath: '/tmp/photo.jpg', type: 'image'
+            });
+
+            expect(mocks.whatsappService.resolveOutboundRecipientJid).toHaveBeenCalledWith('33684136128');
+            expect(mocks.whatsappService.sendMediaMessage).toHaveBeenCalledWith(
+                '33684136128@s.whatsapp.net', '/tmp/photo.jpg', 'image', undefined
+            );
+            expect(mocks.recentsService.recordMessage).toHaveBeenCalledWith(
+                expect.objectContaining({ senderNumber: '+33684136128' })
+            );
+        });
     });
 
     describe.each([

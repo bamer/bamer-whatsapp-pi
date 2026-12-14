@@ -1013,12 +1013,45 @@ export default function (pi: ExtensionAPI) {
 			),
 		}),
 		async execute(_toolCallId, params, _signal, _onUpdate, _ctx) {
-			const result = await whatsappService.sendMediaMessage(
+			// The media path never resolved the recipient on its own (the text
+			// path does, inside WhatsAppService.sendMessage), so a bare number
+			// went straight to Baileys and a contact with a sendNumber alias
+			// was ignored. Resolve here, once, for both the send and the
+			// recents entry, exactly like send_wa_message does.
+			const outboundJid = whatsappService.resolveOutboundRecipientJid(
 				params.jid,
+			);
+			const result = await whatsappService.sendMediaMessage(
+				outboundJid,
 				params.mediaPath,
 				params.type,
 				params.caption,
 			);
+
+			// Media sends were the only outgoing messages missing from the
+			// recents store: they showed up in the log but never in the
+			// conversation list, so the daily summary could not report them.
+			// The label keeps the entry non-empty (recordMessage drops empty
+			// texts) and the caption adds the context.
+			if (result.success) {
+				const label = t(
+					params.type === "video"
+						? "outgoing.media.video"
+						: params.type === "document"
+							? "outgoing.media.document"
+							: "outgoing.media.image",
+				);
+				const caption = params.caption?.trim();
+				await recentsService
+					.recordMessage({
+						messageId: result.messageId ?? `pending-${Date.now()}`,
+						senderNumber: toRecentSenderNumber(outboundJid),
+						text: caption ? `${label} ${caption}` : label,
+						direction: "outgoing",
+						timestamp: Date.now(),
+					})
+					.catch(() => {});
+			}
 
 			return {
 				isError: !result.success,

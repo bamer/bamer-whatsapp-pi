@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.18.11] - 2026-12-14
+
+### Fixed
+- **Media sent with `send_wa_media` now appears in the recents store**: only text messages were recorded, so every photo, video or document the extension sent was visible in `bamer-whatsapp-pi.log` but invisible in `recents.json` — the conversation list and the daily summary built on it simply did not know they had happened. The `send_wa_media` tool now records the send as an outgoing message, labelled `[Image]` / `[Video]` / `[Document]` plus the caption when there is one. The label is mandatory: `recordMessage` drops messages whose text is empty once emoji are stripped, so a media send with no caption would still have vanished.
+- **The media path resolves its recipient like the text path**: `sendMediaMessage` never called `resolveOutboundRecipientJid`, while `sendMessage` does. A bare number therefore went straight to Baileys, and a contact configured with a `sendNumber` alias was ignored. The tool now resolves the JID once and uses it for both the send and the recents entry, so media and text always land on the same recipient.
+
+## [1.18.10] - 2026-12-09
+
+### Added
+- **The daily context reads the contact birthdays from a vendored file**: `scripts/birthdays.json` lists Ben's contacts with the birth dates actually known (Emilio 2021-01-20, Odette 1934-04-03, David 1976-06-30) and, for the others, an explicit null plus a note where only a partial fact exists (Raphael: 1974, exact date unknown). A null birth date is skipped rather than defaulted, so no false 1-January birthday can ever fire. `daily-context.py` reads it with `--birthdays scripts/birthdays.json` and also flags contacts whose first name matches the saint of the day.
+
+### Changed
+- **Claude joins the known-contacts list** in `scripts/birthdays.json`.
+
+## [1.18.9] - 2026-12-09
+
+### Fixed
+- **A name day no longer requires a birth date**: the name-day check ran inside the birthday loop and skipped every contact without a `birth_date`, so a contact with only a first name never surfaced on their saint's day — Anne Pernet was missed on 09/12 for exactly that reason. Name days and birthdays are separate checks; a first name is enough.
+
 ## [1.18.8] - 2026-12-08
 
 ### Added
