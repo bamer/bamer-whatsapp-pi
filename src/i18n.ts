@@ -290,6 +290,7 @@ const fallback = {
     "incoming.protocol.welcomeMessageRequest": "Welcome Message Request",
     "incoming.protocol.botFeedback": "Bot Feedback",
     "incoming.protocol.mediaNotification": "Media Notification",
+    "incoming.protocol.senderKeyDistribution": "[Sender key distribution — group encryption key update]",
     // Outgoing media is recorded in the recents store with the same neutral
     // label as incoming media: the direction field already tells the two
     // apart, so the text only has to name the kind of media.

@@ -246,6 +246,22 @@ it('falls back to unsupported for unrecognized or empty payloads', () => {
         expect(extractIncomingText({ messageStubType: 1 }).kind).toBe('system');
     });
 
+    it('recognises Signal sender-key distribution as protocol metadata', () => {
+        expect(extractIncomingText({ senderKeyDistributionMessage: {} })).toEqual({
+            kind: 'system',
+            text: '[Sender key distribution — group encryption key update]'
+        });
+    });
+
+    it('does not let sender-key metadata hide real media in the same packet', () => {
+        const result = extractIncomingText({
+            senderKeyDistributionMessage: {},
+            imageMessage: { caption: 'photo', mimetype: 'image/jpeg' }
+        });
+        expect(result.kind).toBe('image');
+        expect(result.text).toBe('photo');
+    });
+
     it('never reports an "unknown" message type', () => {
         const empty = extractIncomingText({});
         expect(empty.kind).toBe('unsupported');

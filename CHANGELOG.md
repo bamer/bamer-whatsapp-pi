@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.18.12] - 2026-12-15
+
+### Fixed
+- **Signal sender-key distribution is recognised as protocol metadata instead of "Unsupported Message Type"**: Baileys already processes `senderKeyDistributionMessage` to establish the sender key used for subsequent group messages. The incoming resolver now labels it `[Sender key distribution — group encryption key update]`, after all real content handlers so a packet carrying both a key and a photo still resolves as a photo. Baileys 7.2.2 support is used as-is; no decryption or display of key material is added.
+
+
 ## [1.18.11] - 2026-12-14
 
 ### Fixed

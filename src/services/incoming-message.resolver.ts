@@ -385,6 +385,12 @@ export const extractIncomingText = (message: any): IncomingResolution => {
         return { kind: 'system', text: t('incoming.media.stub') };
     }
 
+    // Signal group-key distribution is protocol metadata, not an unsupported chat message.
+    // Keep it after all real content handlers: a packet may carry both a key and media.
+    if (resolved?.senderKeyDistributionMessage) {
+        return { kind: 'system', text: t('incoming.protocol.senderKeyDistribution') };
+    }
+
     const keys = getContentKeys(resolved);
     if (keys.length === 0) {
         return {
