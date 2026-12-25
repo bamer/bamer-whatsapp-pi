@@ -346,10 +346,35 @@ describe('WhatsAppService Filtering', () => {
             });
             await whatsappService.handleIncomingMessages({
                 type: 'append',
-                messages: [{ ...base, key: { ...base.key, id: 'AC8361A399C72BC7B1849E6C6960E07B' } }],
+                // The second copy can be stamped a second later and carry a
+                // different participant field.
+                messages: [{
+                    ...base,
+                    key: { ...base.key, id: 'AC8361A399C72BC7B1849E6C6960E07B', participant: '999@lid' },
+                    messageTimestamp: 1796635058,
+                }],
             });
 
             expect(callback).toHaveBeenCalledTimes(1);
+        });
+
+        it('delivers the same text again when it is sent well after the first copy', async () => {
+            const callback = vi.fn();
+            whatsappService.setMessageCallback(callback);
+            await sessionManager.setStatus('connected');
+            await sessionManager.addNumber('33684136128');
+
+            for (const [id, ts] of [['ID-1', 1796635057], ['ID-2', 1796635100]] as const) {
+                await whatsappService.handleIncomingMessages({
+                    messages: [{
+                        key: { remoteJid: '33684136128@s.whatsapp.net', fromMe: true, id },
+                        message: { conversation: 'Same caption' },
+                        messageTimestamp: ts,
+                    }],
+                });
+            }
+
+            expect(callback).toHaveBeenCalledTimes(2);
         });
 
         it('still delivers two genuinely different messages sent in the same second', async () => {

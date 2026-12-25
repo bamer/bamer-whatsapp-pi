@@ -1,6 +1,6 @@
 {
   "name": "bamer-whatsapp-pi",
-  "version": "1.18.12",
+  "version": "1.18.13",
   "type": "module",
   "description": "WhatsApp integration extension for Pi",
   "main": "bamer-whatsapp-pi.ts",
@@ -33,8 +33,8 @@
     "prepare": "pnpm install --ignore-scripts"
   },
   "dependencies": {
-    "@llamaindex/liteparse": "^2.21.5",
-    "baileys": "^7.0.0",
+    "@llamaindex/liteparse": "^2.24.0",
+    "baileys": "^7.2.2",
     "pino": "^10.4.0",
     "qrcode-terminal": "^0.12.0"
   },
@@ -43,18 +43,18 @@
     "@sinclair/typebox": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.7.0",
+    "@earendil-works/pi-coding-agent": ">=1.10.0",
     "@earendil-works/pi-tui": "*",
     "@sinclair/typebox": "*",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/qrcode-terminal": "^0.12.2",
-    "@typescript-eslint/eslint-plugin": "^8.74.0",
-    "@typescript-eslint/parser": "^8.74.0",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "ts-node": "^10.9.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.2"
   },

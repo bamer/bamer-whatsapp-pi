@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.18.13] - 2026-12-25
+
+### Fixed
+- **A media message sent from the phone no longer triggers two assistant turns**: the 1.18.7 dedupe required the two WhatsApp deliveries of one photo to carry the exact same `messageTimestamp` and `participant`. Today's log showed the two copies (63 KB and 295 KB) arriving ~900 ms apart with the same caption, both slipping through. Dedupe now compares timestamps with a 10 s tolerance and ignores the unstable `participant` field for own (`fromMe`) messages, so the second copy is dropped while a genuinely repeated caption sent well apart is still delivered.
+
 ## [1.18.12] - 2026-12-15
 
 ### Fixed

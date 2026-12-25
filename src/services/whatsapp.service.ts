@@ -209,8 +209,10 @@ export class WhatsAppService {
      * 'notify' plus a replayed 'append' copy). Dedupe on the ID was blind to
      * that, so the same photo triggered duplicate assistant turns.
      */
-    private recentDeliveries: Map<string, number> = new Map();
+    private recentDeliveries: Map<string, { timestamp: number; seenAt: number }> = new Map();
     private static readonly DELIVERY_DEDUPE_TTL_MS = 120_000;
+    /** The two copies of one media message can be stamped a second or two apart. */
+    private static readonly DELIVERY_TIMESTAMP_TOLERANCE_S = 10;
     private contactsService: ContactsService;
 
     constructor(sessionManager: SessionManager) {
@@ -1153,19 +1155,29 @@ export class WhatsAppService {
         // Prune on every call so the map stays bounded on a long-lived socket.
         const now = Date.now();
         for (const [key, at] of this.recentDeliveries) {
-            if (now - at > WhatsAppService.DELIVERY_DEDUPE_TTL_MS) {
+            if (now - at.seenAt > WhatsAppService.DELIVERY_DEDUPE_TTL_MS) {
                 this.recentDeliveries.delete(key);
             }
         }
 
-        const author = message.key.participant ?? message.key.remoteJid ?? '';
+        // The two deliveries of one own media message can differ in the
+        // participant/LID field and are stamped a second or two apart, so
+        // neither is part of the key; timestamps are compared with a tolerance.
+        const author = message.key.fromMe
+            ? ''
+            : message.key.participant ?? message.key.remoteJid ?? '';
         return [
             remoteJid,
             String(message.key.fromMe),
             author,
-            String(message.messageTimestamp ?? ''),
             text,
         ].join('|');
+    }
+
+    /** Message timestamp in seconds, or NaN when the payload carries none. */
+    private deliveryTimestamp(message: IncomingMessageLike): number {
+        const numeric = Number(message.messageTimestamp);
+        return Number.isFinite(numeric) ? numeric : Number.NaN;
     }
 
     /**
@@ -1180,9 +1192,13 @@ export class WhatsAppService {
         remoteJid: string,
         text: string,
     ): boolean {
-        return this.recentDeliveries.has(
+        const previous = this.recentDeliveries.get(
             this.deliverySignature(message, remoteJid, text),
         );
+        if (!previous) return false;
+        const timestamp = this.deliveryTimestamp(message);
+        if (!Number.isFinite(timestamp) || !Number.isFinite(previous.timestamp)) return true;
+        return Math.abs(timestamp - previous.timestamp) <= WhatsAppService.DELIVERY_TIMESTAMP_TOLERANCE_S;
     }
 
     private rememberDelivery(
@@ -1192,7 +1208,7 @@ export class WhatsAppService {
     ): void {
         this.recentDeliveries.set(
             this.deliverySignature(message, remoteJid, text),
-            Date.now(),
+            { timestamp: this.deliveryTimestamp(message), seenAt: Date.now() },
         );
     }
 
