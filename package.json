@@ -33,8 +33,8 @@
     "prepare": "pnpm install --ignore-scripts"
   },
   "dependencies": {
-    "@llamaindex/liteparse": "^2.24.0",
-    "baileys": "^7.2.2",
+    "@llamaindex/liteparse": "^2.26.0",
+    "baileys": "^7.3.0",
     "pino": "^10.4.0",
     "qrcode-terminal": "^0.12.0"
   },
@@ -43,14 +43,14 @@
     "@sinclair/typebox": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.10.0",
+    "@earendil-works/pi-coding-agent": ">=1.11.0",
     "@earendil-works/pi-tui": "*",
     "@sinclair/typebox": "*",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "@types/qrcode-terminal": "^0.12.2",
-    "@typescript-eslint/eslint-plugin": "^8.76.0",
-    "@typescript-eslint/parser": "^8.76.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "ts-node": "^10.9.2",
