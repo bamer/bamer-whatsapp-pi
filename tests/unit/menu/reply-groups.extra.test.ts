@@ -36,6 +36,42 @@ describe('reply-groups.menu — remaining branches', () => {
 		);
 	});
 
+	it('removes a reply group after confirmation', async () => {
+		const ctx = makeCtx({
+			selects: ['Famille (120363@g.us)', t('menu.replyGroups.removeGroup'), t('menu.root.back')],
+			confirms: [true]
+		});
+
+		await manageReplyGroups(ctx as any, env);
+
+		expect(env.sessionManager.removeReplyGroup).toHaveBeenCalledWith('120363@g.us');
+		expect(ctx.ui.notify).toHaveBeenCalledWith(
+			t('menu.replyGroups.removed', { displayName: 'Famille (120363@g.us)' }),
+			'info'
+		);
+	});
+
+	it('keeps the reply group when the removal is declined', async () => {
+		const ctx = makeCtx({
+			selects: ['Famille (120363@g.us)', t('menu.replyGroups.removeGroup'), t('menu.root.back')],
+			confirms: [false]
+		});
+
+		await manageReplyGroups(ctx as any, env);
+
+		expect(env.sessionManager.removeReplyGroup).not.toHaveBeenCalled();
+	});
+
+	it('returns to the list when the detail menu is left', async () => {
+		const ctx = makeCtx({
+			selects: ['Famille (120363@g.us)', t('menu.replyGroups.back'), t('menu.root.back')]
+		});
+
+		await manageReplyGroups(ctx as any, env);
+
+		expect(env.openRootMenu).toHaveBeenCalled();
+	});
+
 	it('rejects a JID that is not a group', async () => {
 		const ctx = makeCtx({ selects: [ADD()], inputs: ['+33684136128'] });
 

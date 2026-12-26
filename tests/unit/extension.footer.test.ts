@@ -120,6 +120,22 @@ describe('footer controller — compact mode', () => {
         expect(ctx.ui.setStatus.mock.calls.length).toBe(afterStop);
     });
 
+    it('does not stack spinner intervals on repeated spinner statuses', () => {
+        vi.useFakeTimers();
+        const intervalSpy = vi.spyOn(globalThis, 'setInterval');
+        const deps = createDeps('compact');
+        const ctx = createCtx();
+        const controller = createFooterController(deps.sessionManager as any, deps.whatsappService as any);
+
+        controller.applyFooterStatus(ctx as any, t('service.whatsapp.connecting'));
+        controller.applyFooterStatus(ctx as any, t('service.whatsapp.reconnecting'));
+
+        expect(intervalSpy).toHaveBeenCalledTimes(1);
+        intervalSpy.mockRestore();
+
+        controller.applyFooterStatus(ctx as any, t('service.whatsapp.connected'));
+    });
+
     it('treats the auto-connecting status as a spinner status', () => {
         vi.useFakeTimers();
         const deps = createDeps('compact');

@@ -34,13 +34,14 @@ export function makeCtx(choices: {
 				// 1. showWrappingSelect — SelectList with handleInput only; the
 				//    choice comes from the selects queue (same as ui.select before).
 				// 2. SearchableContactList — exposes onSelect/onCancel directly.
-				if (choices.customResult === null) {
-					if (component.onCancel) component.onCancel();
-					else component.handleInput?.('\x1b');
-					return captured;
-				}
+				// A queued customResult only acts on the family that supports it;
+				// the wrapping select keeps consuming the selects queue.
 				if (typeof choices.customResult === 'string' && component.onSelect) {
 					component.onSelect({ value: choices.customResult, label: '', description: '' });
+					return captured;
+				}
+				if (choices.customResult === null && component.onCancel) {
+					component.onCancel();
 					return captured;
 				}
 				// Wrapping select: navigate to the queued choice and press Enter.

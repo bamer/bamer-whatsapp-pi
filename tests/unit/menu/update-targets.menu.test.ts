@@ -32,6 +32,15 @@ describe('update-targets.menu', () => {
 		expect(ctx.ui.notify).toHaveBeenCalledWith(t('menu.updateTargets.invalidNumber'), 'error');
 	});
 
+	it('redisplays the list when the choice matches no target', async () => {
+		(env.sessionManager.getUpdateList as any).mockReturnValue([{ number: '+33684136128' }]);
+		const ctx = makeCtx({ selects: ['Ghost [option]', BACK()] });
+
+		await manageUpdateList(ctx as any, env);
+
+		expect(env.openRootMenu).toHaveBeenCalled();
+	});
+
 	it('opens the target detail menu for a listed contact and prints its number', async () => {
 		(env.sessionManager.getUpdateList as any).mockReturnValue([{ number: '+33684136128' }]);
 		const ctx = makeCtx({

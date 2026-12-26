@@ -1,8 +1,8 @@
-import { fileLog } from './whatsapp.service.types.js';
-import type { BaileysGroupMetadata } from './whatsapp.service.types.js';
 import { WhatsAppServiceEvents } from './whatsapp.service.events.js';
+import type { BaileysGroupMetadata } from './whatsapp.service.types.js';
+import { fileLog } from './whatsapp.service.types.js';
 
-export class WhatsAppServiceGroups extends WhatsAppServiceEvents {
+export abstract class WhatsAppServiceGroups extends WhatsAppServiceEvents {
     /** Store a group metadata snapshot into the caches (subject + sender-key cache). */
     protected applyGroupMetadata(metadata: BaileysGroupMetadata) {
         if (!metadata?.id) return;

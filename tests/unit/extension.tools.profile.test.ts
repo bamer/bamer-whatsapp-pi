@@ -79,6 +79,48 @@ describe('get_wa_photo tool', () => {
         expect(parseContent(result).error).toContain('No contact or group matches');
     });
 
+    it('rejects a jid that carries no digit and no domain', async () => {
+        const result = await runTool({ jid: 'abc' });
+
+        expect(result.isError).toBe(true);
+        expect(parseContent(result).error).toContain('No contact or group matches');
+    });
+
+    it('matches a nameless group by its number', async () => {
+        const deps = createDeps({
+            sessionManager: { getAllowedGroups: vi.fn().mockReturnValue([{ number: '120363@g.us' }]), getAllowList: vi.fn().mockReturnValue([]) }
+        });
+        const result = await runTool({ name: '120363' }, deps);
+
+        expect(parseContent(result).jid).toBe('120363@g.us');
+    });
+
+    it('matches a nameless allowed contact by its number', async () => {
+        const deps = createDeps({
+            sessionManager: { getAllowedGroups: vi.fn().mockReturnValue([]), getAllowList: vi.fn().mockReturnValue([{ number: '33612345678' }]) }
+        });
+        const result = await runTool({ name: '33612' }, deps);
+
+        expect(parseContent(result).jid).toBe('+33612345678@s.whatsapp.net');
+    });
+
+    it('matches a synced contact by notify, phone number or id', async () => {
+        const byNotify = createDeps({
+            contactsService: { getAllContacts: vi.fn().mockReturnValue([{ id: '1@s.whatsapp.net', name: 'Other', notify: 'Ben' }]) }
+        });
+        expect(parseContent(await runTool({ name: 'ben' }, byNotify)).jid).toBe('1@s.whatsapp.net');
+
+        const byPhone = createDeps({
+            contactsService: { getAllContacts: vi.fn().mockReturnValue([{ id: '2@s.whatsapp.net', name: 'Other', notify: 'Other', phoneNumber: '5511' }]) }
+        });
+        expect(parseContent(await runTool({ name: '5511' }, byPhone)).jid).toBe('2@s.whatsapp.net');
+
+        const byId = createDeps({
+            contactsService: { getAllContacts: vi.fn().mockReturnValue([{ id: 'x@whatsapp.net', name: 'Other', notify: 'Other', phoneNumber: '1' }]) }
+        });
+        expect(parseContent(await runTool({ name: 'whatsapp' }, byId)).jid).toBe('x@whatsapp.net');
+    });
+
     it('resolves a name to an allowed group', async () => {
         const deps = createDeps({
             sessionManager: { getAllowedGroups: vi.fn().mockReturnValue([{ number: '120363@g.us', name: 'Famille' }]), getAllowList: vi.fn().mockReturnValue([]) }

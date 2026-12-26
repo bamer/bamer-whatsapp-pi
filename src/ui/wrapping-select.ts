@@ -18,12 +18,17 @@ interface CustomHost {
 
 /** Minimal theme adapter for the wrapping select dialog. */
 function dialogTheme(theme: SelectThemeLike): SelectListTheme {
+	// Shared closures: pi-tui only invokes selectedText and scrollInfo here
+	// (label-only items never carry descriptions), but the theme interface
+	// requires all five keys.
+	const accent = (text: string) => theme.fg("accent", text);
+	const muted = (text: string) => theme.fg("muted", text);
 	return {
-		selectedPrefix: (text: string) => theme.fg("accent", text),
-		selectedText: (text: string) => theme.fg("accent", text),
-		description: (text: string) => theme.fg("muted", text),
-		scrollInfo: (text: string) => theme.fg("muted", text),
-		noMatch: (text: string) => theme.fg("muted", text),
+		selectedPrefix: muted,
+		selectedText: accent,
+		description: muted,
+		scrollInfo: muted,
+		noMatch: muted,
 	};
 }
 

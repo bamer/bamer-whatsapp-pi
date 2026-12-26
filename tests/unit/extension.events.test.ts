@@ -219,6 +219,28 @@ describe('message_end auto-reply', () => {
 
         expect(deps.whatsappService.sendMessage).not.toHaveBeenCalled();
     });
+
+    it('stays silent when there is no last conversation to reply to', async () => {
+        const { deps, handlers } = createDeps();
+        deps.whatsappService.getLastRemoteJid.mockReturnValue(null);
+        registerEvents(deps);
+
+        await handlers.get('message_end')(assistantEvent('Hello'), createCtx());
+
+        expect(deps.whatsappService.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('tolerates a recents store that rejects the outgoing entry', async () => {
+        const { deps, handlers } = createDeps();
+        deps.recentsService.recordMessage.mockRejectedValue(new Error('disk full'));
+        registerEvents(deps);
+
+        await handlers.get('message_end')(assistantEvent('Hello'), createCtx());
+        await flush();
+
+        // The rejection must not block the auto-reply send.
+        expect(deps.whatsappService.sendMessage).toHaveBeenCalled();
+    });
 });
 
 describe('session_shutdown', () => {

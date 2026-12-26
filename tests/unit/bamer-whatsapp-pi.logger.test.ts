@@ -102,6 +102,46 @@ describe('WhatsAppPiLogger', () => {
         expect(f.renameSync).not.toHaveBeenCalled();
     });
 
+    it('accepts a rotation policy update without throwing', () => {
+        expect(() => logger.updateConfig(10, 30)).not.toThrow();
+
+        logger.info('after update');
+        expect(f.appendFileSync).toHaveBeenCalled();
+    });
+
+    it('survives an unreadable archive directory during rotation', () => {
+        f.statSync.mockImplementation((() => ({ size: 6 * 1024 * 1024, mtimeMs: 1_800_000_000_000 })) as any);
+        f.readdirSync.mockImplementation(() => { throw new Error('EACCES'); });
+
+        try {
+            __resetLogSinkForTests();
+            configureLogSink({ maxSizeMB: 5, retentionDays: 7 });
+            new WhatsAppPiLogger(false, 5, 7).info('after rotation');
+
+            expect(f.renameSync).toHaveBeenCalled();
+        } finally {
+            f.readdirSync.mockReset();
+            f.statSync.mockReset();
+        }
+    });
+
+    it('keeps writing when the rotation rename fails', () => {
+        f.statSync.mockImplementation((() => ({ size: 6 * 1024 * 1024, mtimeMs: 1_800_000_000_000 })) as any);
+        f.renameSync.mockImplementation(() => { throw new Error('EBUSY'); });
+
+        try {
+            __resetLogSinkForTests();
+            configureLogSink({ maxSizeMB: 5, retentionDays: 7 });
+            new WhatsAppPiLogger(false, 5, 7).info('retry next time');
+
+            // The line still reaches the active file.
+            expect(f.appendFileSync).toHaveBeenCalled();
+        } finally {
+            f.renameSync.mockReset();
+            f.statSync.mockReset();
+        }
+    });
+
     it('honours the configured retention window for archives', () => {
         const stale = '/fake/home/.pi/agent/extensions/bamer-whatsapp-pi/bamer-whatsapp-pi-stale.log';
         const fresh = '/fake/home/.pi/agent/extensions/bamer-whatsapp-pi/bamer-whatsapp-pi-fresh.log';

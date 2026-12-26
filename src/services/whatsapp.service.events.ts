@@ -1,13 +1,13 @@
-import { readFileSync, unlinkSync, writeFileSync } from 'fs';
 import { DisconnectReason } from 'baileys';
+import { readFileSync, unlinkSync, writeFileSync } from 'fs';
 import { t } from '../i18n.js';
 import { createStoragePaths } from './storage-path.js';
+import { WhatsAppServiceConnection } from './whatsapp.service.connection.js';
 import type { BaileysGroupMetadata, ConnectionUpdateEvent, LastDisconnectLike, WhatsAppSocketLike, WhatsAppStartOptions } from './whatsapp.service.types.js';
 import { fileLog } from './whatsapp.service.types.js';
 import { getDisconnectStatusCode, getErrorMessage, isAuthRejected, isBadMacError, isSocketUsable } from './whatsapp.socket-health.js';
-import { WhatsAppServiceConnection } from './whatsapp.service.connection.js';
 
-export class WhatsAppServiceEvents extends WhatsAppServiceConnection {
+export abstract class WhatsAppServiceEvents extends WhatsAppServiceConnection {
     protected async handleConnectionUpdate(update: ConnectionUpdateEvent, options: WhatsAppStartOptions) {
         const { connection, lastDisconnect, qr } = update;
         const allowPairingOnAuthFailure = options.allowPairingOnAuthFailure ?? true;

@@ -9,6 +9,7 @@ vi.mock('../../../src/ui/menu/photo.helper.ts', () => ({
 }));
 
 const BACK = () => t('menu.root.back');
+const FILTER_PERSONAL = (n: number) => t('menu.contacts.filterPersonal', { count: n });
 const FILTER_GROUP = (n: number) => t('menu.contacts.filterGroup', { count: n });
 const FILTER_ALL = (n: number) => t('menu.contacts.filterAll', { count: n });
 
@@ -50,6 +51,74 @@ describe('contacts.menu — filters and unknown selection', () => {
 		await manageContactsList(ctx as any, env);
 
 		expect(contactsService.getAllContacts).toHaveBeenCalled();
+	});
+
+	it('returns to the filter list when the searchable dialog is cancelled', async () => {
+		(contactsService.getCount as any).mockReturnValue(1);
+		(contactsService.getCountBySource as any)
+			.mockReturnValueOnce(1)
+			.mockReturnValueOnce(0);
+		(contactsService.getContactsBySource as any)
+			.mockReturnValue([{ id: 'a@s.whatsapp.net', name: 'Ana' }]);
+		const ctx = makeCtx({ selects: [FILTER_PERSONAL(1), BACK()], customResult: null });
+
+		await manageContactsList(ctx as any, env);
+
+		expect(env.openRootMenu).toHaveBeenCalled();
+	});
+
+	it('labels nameless contacts with notify, phone number or id', async () => {
+		(contactsService.getCount as any).mockReturnValue(3);
+		(contactsService.getCountBySource as any)
+			.mockReturnValueOnce(3)
+			.mockReturnValueOnce(0);
+		(contactsService.getContactsBySource as any).mockReturnValue([
+			{ id: 'a@s.whatsapp.net', notify: 'Anon' },
+			{ id: 'b@s.whatsapp.net', phoneNumber: '+111' },
+			{ id: 'c@s.whatsapp.net' }
+		]);
+		const ctx = makeCtx({ selects: [FILTER_PERSONAL(3), BACK()], customResult: null });
+
+		await manageContactsList(ctx as any, env);
+
+		expect(env.openRootMenu).toHaveBeenCalled();
+	});
+
+	it('opens the detail of a notify-only contact without a name line', async () => {
+		(contactsService.getCount as any).mockReturnValue(1);
+		(contactsService.getCountBySource as any)
+			.mockReturnValueOnce(1)
+			.mockReturnValueOnce(0);
+		(contactsService.getContactsBySource as any)
+			.mockReturnValue([{ id: 'a@s.whatsapp.net', notify: 'Anon' }]);
+		const ctx = makeCtx({
+			selects: [FILTER_PERSONAL(1), BACK(), BACK()],
+			customResult: 'a@s.whatsapp.net'
+		});
+
+		await manageContactsList(ctx as any, env);
+
+		const notified = (ctx.ui.notify as any).mock.calls.map((c: any[]) => c[0]).join('\n');
+		expect(notified).toContain('Anon');
+		expect(notified).not.toContain(t('menu.contacts.contact.name', { name: 'Anon' }));
+	});
+
+	it('opens the detail of an id-only contact', async () => {
+		(contactsService.getCount as any).mockReturnValue(1);
+		(contactsService.getCountBySource as any)
+			.mockReturnValueOnce(1)
+			.mockReturnValueOnce(0);
+		(contactsService.getContactsBySource as any)
+			.mockReturnValue([{ id: 'c@s.whatsapp.net' }]);
+		const ctx = makeCtx({
+			selects: [FILTER_PERSONAL(1), BACK(), BACK()],
+			customResult: 'c@s.whatsapp.net'
+		});
+
+		await manageContactsList(ctx as any, env);
+
+		const notified = (ctx.ui.notify as any).mock.calls.map((c: any[]) => c[0]).join('\n');
+		expect(notified).toContain('ID: c@s.whatsapp.net');
 	});
 
 	it('returns to the list when the selected contact is not in the filtered set', async () => {

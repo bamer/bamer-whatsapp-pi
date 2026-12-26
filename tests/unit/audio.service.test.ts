@@ -156,6 +156,16 @@ describe('AudioService', () => {
         expect(logger.error).toHaveBeenCalled();
     });
 
+    it('stringifies non-Error download failures', async () => {
+        mocks.downloadContentFromMessage.mockRejectedValue('download failed');
+
+        const service = new AudioService(logger as any);
+
+        await expect(service.transcribe({ id: 'audio-6' })).resolves.toBe(
+            '[Transcription error: download failed]'
+        );
+    });
+
     it('returns a formatted error when the transcription command fails', async () => {
         setupSpawnError('ffmpeg');
 

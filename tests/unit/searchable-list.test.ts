@@ -82,6 +82,25 @@ describe('SearchableContactList', () => {
         expect(rendered).toContain('Carla');
     });
 
+    it('ignores control characters that leave the query untouched', () => {
+        const list = makeList();
+        list.handleInput('\x01'); // control char: the Input rejects it
+
+        const rendered = list.render(60).join('\n');
+        expect(rendered).toContain('Bruno');
+        expect(rendered).toContain('Carla');
+    });
+
+    it('forwards the input submit hook to the inner list', () => {
+        const list = makeList();
+        const onSelect = vi.fn();
+        list.onSelect = onSelect;
+
+        (list as any).searchInput.onSubmit();
+
+        expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ label: 'Ana' }));
+    });
+
     it('forwards Enter to the inner SelectList which fires onSelect', () => {
         const list = makeList();
         const onSelect = vi.fn();

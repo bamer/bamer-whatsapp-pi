@@ -43,6 +43,12 @@ describe('parseJid', () => {
     it('returns empty parts for a missing or bare JID', () => {
         expect(parseJid('')).toEqual({ user: '', server: '', isLid: false });
         expect(parseJid('no-at-sign')).toEqual({ user: 'no-at-sign', server: '', isLid: false });
+        // Nullish input: the ?? fallback still yields an empty user.
+        expect(parseJid(undefined as any)).toEqual({ user: '', server: '', isLid: false });
+    });
+
+    it('handles a JID with an empty local part', () => {
+        expect(parseJid('@lid')).toEqual({ user: '', server: 'lid', isLid: true });
     });
 
     it('reads the device from the number:device form', () => {

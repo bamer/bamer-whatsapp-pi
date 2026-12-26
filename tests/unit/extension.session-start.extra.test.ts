@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetI18n } from '../../src/i18n.ts';
+import { shutdownState } from '../../src/extension/jid-helpers.ts';
 import { createMockContext, createMockPi, loadExtension, mocks } from './helpers/extension-mocks.ts';
 
 const loggerMocks = vi.hoisted(() => ({ log: vi.fn(), error: vi.fn(), setVerbose: vi.fn() }));
@@ -11,7 +12,11 @@ vi.mock('../../src/services/bamer-whatsapp-pi.logger.js', () => ({
 vi.mock('fs', () => ({ readFileSync: fsMocks.readFileSync }));
 vi.mock('../../src/services/session.manager.ts', async () => (await import('./helpers/extension-mocks.ts')).sessionManagerMockModule);
 vi.mock('../../src/services/whatsapp.service.ts', async () => (await import('./helpers/extension-mocks.ts')).whatsappServiceMockModule);
-vi.mock('../../src/services/recents.service.ts', async () => (await import('./helpers/extension-mocks.ts')).recentsServiceMockModule);
+// Keep the real attributeIncomingMessage: the recorder test exercises it.
+vi.mock('../../src/services/recents.service.ts', async (importOriginal) => ({
+    ...(await importOriginal() as Record<string, unknown>),
+    ...(await import('./helpers/extension-mocks.ts')).recentsServiceMockModule
+}));
 vi.mock('../../src/services/audio.service.ts', async () => (await import('./helpers/extension-mocks.ts')).audioServiceMockModule);
 vi.mock('../../src/ui/menu.handler.ts', async () => (await import('./helpers/extension-mocks.ts')).menuHandlerMockModule);
 vi.mock('../../src/services/incoming-message.resolver.ts', async () => (await import('./helpers/extension-mocks.ts')).incomingMessageResolverMockModule);
@@ -108,6 +113,49 @@ describe('session_start — saved state restore', () => {
         await boot([stateEntry({ status: 'connected' })]);
 
         expect(mocks.sessionManager.markStatusUnowned).toHaveBeenCalledWith('disconnected');
+    });
+
+    it('skips the status restore when the saved entry carries none', async () => {
+        await boot([stateEntry({})]);
+
+        expect(mocks.sessionManager.markStatusUnowned).not.toHaveBeenCalled();
+    });
+
+    it('restores allowed groups stored as plain strings', async () => {
+        await boot([stateEntry({ allowedGroups: ['444@g.us', { number: '555@g.us', name: 'Sport' }] })]);
+
+        expect(mocks.sessionManager.addAllowedGroup).toHaveBeenCalledWith('444@g.us', undefined);
+        expect(mocks.sessionManager.addAllowedGroup).toHaveBeenCalledWith('555@g.us', 'Sport');
+    });
+});
+
+describe('session_start — recorder and shutdown hook', () => {
+    beforeEach(() => {
+        resetI18n();
+        mocks.reset();
+        vi.clearAllMocks();
+        fsMocks.readFileSync.mockImplementation(() => { throw new Error('ENOENT'); });
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('records an incoming message with empty text as an empty string', async () => {
+        await boot();
+        const recorder = (mocks.whatsappService.setIncomingMessageRecorder as any).mock.calls[0][0];
+
+        await recorder({ remoteJid: '111@s.whatsapp.net', id: 'M1', text: '', timestamp: 1, fromMe: false });
+
+        expect(mocks.recentsService.recordMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ text: '', messageId: 'M1', senderNumber: '+111' })
+        );
+    });
+
+    it('stops the WhatsApp service through the shutdown hook', async () => {
+        await boot();
+
+        await shutdownState.__whatsappPiShutdown!.stop!();
+
+        expect(mocks.whatsappService.stop).toHaveBeenCalled();
     });
 });
 

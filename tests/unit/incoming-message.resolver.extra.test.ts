@@ -87,4 +87,37 @@ describe('extractIncomingText — remaining content kinds', () => {
         expect((resolved as any).typeName).toBe('empty');
         expect((resolved as any).keys).toEqual([]);
     });
+
+    it('treats a null protocolMessage field as a system update', () => {
+        const resolved = extractIncomingText({ protocolMessage: null });
+
+        expect(resolved.kind).toBe('system');
+    });
+
+    it('reads a poll name from its first option', () => {
+        const resolved = extractIncomingText({
+            pollCreationMessage: { options: [{ name: 'Yes' }, { name: 'No' }] }
+        });
+
+        expect(resolved.kind).toBe('poll');
+        expect((resolved as any).text).toContain('Yes');
+        expect((resolved as any).text).toContain('2');
+    });
+
+    it('labels a poll without a name or options', () => {
+        const resolved = extractIncomingText({ pollCreationMessage: {} });
+
+        expect(resolved.kind).toBe('poll');
+        expect((resolved as any).text).toContain('0');
+    });
+
+    it('counts a poll without an options array as zero', () => {
+        const resolved = extractIncomingText({
+            pollCreationMessage: { name: 'Lunch?' }
+        });
+
+        expect(resolved.kind).toBe('poll');
+        expect((resolved as any).text).toContain('Lunch?');
+        expect((resolved as any).text).toContain('0');
+    });
 });

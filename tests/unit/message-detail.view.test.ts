@@ -90,6 +90,75 @@ describe('MessageDetailView', () => {
         expect(rendered).toContain('Ana (+5511999998888)');
     });
 
+    it('closes on esc, return and the raw key sequences', () => {
+        const onClose = vi.fn();
+        const view = new MessageDetailView({
+            title: 'Message',
+            messageId: 'MSG4',
+            senderNumber: '+5511999998888',
+            text: 'hello',
+            direction: 'incoming',
+            timestamp: Date.now(),
+            onClose
+        });
+
+        view.handleInput('esc');
+        view.handleInput('return');
+        view.handleInput('\r');
+        view.handleInput('\x1b');
+        view.handleInput('\x7f');
+
+        expect(onClose.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('ignores keys that are neither reply nor close', () => {
+        const onClose = vi.fn();
+        const view = new MessageDetailView({
+            title: 'Message',
+            messageId: 'MSG7',
+            senderNumber: '+5511999998888',
+            text: 'hello',
+            direction: 'incoming',
+            timestamp: Date.now(),
+            onClose
+        });
+
+        view.handleInput('x');
+
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the generic sent label without an assistant name', () => {
+        const view = new MessageDetailView({
+            title: 'Message',
+            messageId: 'MSG5',
+            senderNumber: '+5511999998888',
+            text: 'hello',
+            direction: 'outgoing',
+            timestamp: Date.now(),
+            onClose: vi.fn()
+        });
+
+        expect(view.render(80).join('\n')).toContain('Direction: Sent');
+    });
+
+    it('drops the blank lines of a multi-paragraph body', () => {
+        const view = new MessageDetailView({
+            title: 'Message',
+            messageId: 'MSG6',
+            senderNumber: '+5511999998888',
+            text: 'alpha\n\n\nbeta',
+            direction: 'incoming',
+            timestamp: Date.now(),
+            onClose: vi.fn()
+        });
+
+        const rendered = view.render(60).join('\n');
+        expect(rendered).toContain('alpha');
+        expect(rendered).toContain('beta');
+        view.invalidate();
+    });
+
     it('marks outgoing messages with the assistant name', () => {
         const view = new MessageDetailView({
             title: 'Message',

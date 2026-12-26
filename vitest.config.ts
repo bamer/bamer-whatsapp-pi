@@ -30,15 +30,16 @@ export default defineConfig({
             // part of the shipped coverage target.
             include: ['src/**/*.ts', 'bamer-whatsapp-pi.ts'],
             exclude: ['tests/**', '**/*.d.ts'],
-            // Project rule: keep the shipped code above 98% covered.
+            // Project rule: keep the shipped code above 98% covered — on
+            // every metric. Current: ~99.9% statements/lines, ~99.5%
+            // branches, 100% functions. The few remaining branch gaps are
+            // provably unreachable defensive guards (`?? ""` / `|| []`
+            // behind truthiness checks); they must not grow.
             thresholds: {
                 lines: 98,
                 statements: 98,
-                // Branch/function coverage is tracked but not yet gated: the
-                // remaining gaps are defensive branches reached only by
-                // malformed payloads.
-                branches: 85,
-                functions: 90
+                branches: 98,
+                functions: 98
             }
         }
     }

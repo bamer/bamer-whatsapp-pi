@@ -47,4 +47,41 @@ describe('i18n locale override', () => {
         i18n.initI18n({});
         expect(i18n.t('service.whatsapp.connected')).toBe('| WhatsApp: Connected');
     });
+
+    it('honors the WHATSAPP_PI_LOCALE environment variable', async () => {
+        process.env.WHATSAPP_PI_LOCALE = ' fr ';
+        const i18n = await load();
+        i18n.initI18n({});
+        expect(i18n.t('service.whatsapp.connected')).toContain('Connecté');
+    });
+
+    it('honors the --bamer-whatsapp-pi-locale=<locale> argument', async () => {
+        process.argv = ['node', 'pi', '--bamer-whatsapp-pi-locale=fr'];
+        const i18n = await load();
+        i18n.initI18n({});
+        expect(i18n.t('service.whatsapp.connected')).toContain('Connecté');
+    });
+
+    it('honors the separated --bamer-whatsapp-pi-locale <locale> argument form', async () => {
+        process.argv = ['node', 'pi', '--bamer-whatsapp-pi-locale', 'fr'];
+        const i18n = await load();
+        i18n.initI18n({});
+        expect(i18n.t('service.whatsapp.connected')).toContain('Connecté');
+    });
+
+    it('keeps the default locale when the argument carries no value', async () => {
+        process.argv = ['node', 'pi', '--bamer-whatsapp-pi-locale'];
+        const i18n = await load();
+        i18n.initI18n({});
+        expect(i18n.t('service.whatsapp.connected')).toBe('| WhatsApp: Connected');
+    });
+
+    it('renders unknown keys empty and missing params literally', async () => {
+        process.argv = ['node', 'pi'];
+        const i18n = await load();
+        i18n.initI18n({});
+
+        expect(i18n.t('no.such.key' as any)).toBe('');
+        expect(i18n.t('menu.allowedGroups.enterAlias' as any)).toContain('{groupJid}');
+    });
 });

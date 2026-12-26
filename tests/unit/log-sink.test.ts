@@ -55,6 +55,18 @@ describe('log sink rotation', () => {
         expect(archives.length).toBeGreaterThan(0);
     });
 
+    it('ignores invalid rotation settings and keeps the previous policy', async () => {
+        const sink = await loadSink();
+        sink.configureLogSink({ maxSizeMB: 1, retentionDays: 7 });
+        // Invalid values must not overwrite the valid policy.
+        sink.configureLogSink({ maxSizeMB: 'huge' as any, retentionDays: Number.NaN });
+
+        const line = 'x'.repeat(1024) + '\n';
+        for (let i = 0; i < 2 * 1024; i++) sink.logLine(line);
+
+        expect(statSync(activeFile()).size).toBeLessThan(1024 * 1024);
+    });
+
     it('keeps at most 10 archived files', async () => {
         const sink = await loadSink();
         sink.configureLogSink({ maxSizeMB: 1, retentionDays: 3650 });

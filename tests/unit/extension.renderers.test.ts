@@ -74,6 +74,29 @@ describe('whatsapp-pi transcript renderers', () => {
         expect(rendered).toBeDefined();
     });
 
+    it('styles the image fallback through the theme hook', async () => {
+        const path = join(tempDir, 'photo.jpg');
+        await writeFile(path, Buffer.from('fake-image-bytes'));
+        const { entries } = await loadRenderers();
+
+        const component = entries.get('whatsapp-photo')({ data: { path, mimeType: 'image/jpeg' } }, {}, theme);
+
+        expect((component as any).theme.fallbackColor('fallback')).toBe('fallback');
+    });
+
+    it('renders the photo image with its muted fallback color', async () => {
+        const path = join(tempDir, 'photo.jpg');
+        await writeFile(path, Buffer.from('fake-image-bytes'));
+        const { entries } = await loadRenderers();
+
+        const component = entries.get('whatsapp-photo')({ data: { path, mimeType: 'image/jpeg' } }, {}, theme);
+        // A non-image terminal takes the fallback path, which styles via
+        // the fallbackColor hook.
+        const lines = component.render(40);
+
+        expect(lines.length).toBeGreaterThan(0);
+    });
+
     it('defaults the mime type and file name of a photo entry', async () => {
         const path = join(tempDir, 'avatar.jpeg');
         await writeFile(path, Buffer.from('x'));

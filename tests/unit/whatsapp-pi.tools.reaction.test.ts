@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetI18n } from '../../src/i18n.ts';
 import {
     createMockPi,
+    flushAsync,
     loadExtension,
     mocks,
     parseContent,
@@ -70,6 +71,40 @@ describe('whatsapp-pi tools — reaction & media', () => {
 
             expect(result.isError).toBe(true);
             expect(parseContent(result).success).toBe(false);
+        });
+
+        it('defaults missing reaction parameters to empty strings', async () => {
+            const socket = { sendMessage: vi.fn().mockResolvedValue({ key: { id: 'R2' } }) };
+            mocks.whatsappService.getSocket.mockReturnValue(socket);
+
+            const result = await pi.tools.get('send_reaction').execute('tc', {} as any);
+
+            expect(result.isError).toBe(false);
+            expect(socket.sendMessage).toHaveBeenCalledWith('', expect.objectContaining({
+                react: expect.objectContaining({ text: '' })
+            }));
+        });
+
+        it('reports a response without a message key', async () => {
+            const socket = { sendMessage: vi.fn().mockResolvedValue({}) };
+            mocks.whatsappService.getSocket.mockReturnValue(socket);
+
+            const result = await pi.tools.get('send_reaction').execute('tc', {
+                jid: '+111@s.whatsapp.net', messageId: 'M1', emoji: '👍'
+            });
+
+            expect(parseContent(result)).toEqual({ success: true, messageId: undefined, error: undefined });
+        });
+
+        it('stringifies non-Error socket rejections', async () => {
+            const socket = { sendMessage: vi.fn().mockRejectedValue('boom') };
+            mocks.whatsappService.getSocket.mockReturnValue(socket);
+
+            const result = await pi.tools.get('send_reaction').execute('tc', {
+                jid: '+111@s.whatsapp.net', messageId: 'M1', emoji: '👍'
+            });
+
+            expect(parseContent(result).error).toBe('Unknown error');
         });
     });
 
@@ -146,6 +181,30 @@ describe('whatsapp-pi tools — reaction & media', () => {
             expect(mocks.recentsService.recordMessage).toHaveBeenCalledWith(
                 expect.objectContaining({ senderNumber: '120363431078352783@g.us' })
             );
+        });
+
+        it('records a pending id when the media send returns none', async () => {
+            mocks.whatsappService.sendMediaMessage.mockResolvedValue({ success: true, attempts: 1 });
+
+            await pi.tools.get('send_wa_media').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net', mediaPath: '/tmp/photo.jpg', type: 'image'
+            });
+
+            expect(mocks.recentsService.recordMessage).toHaveBeenCalledWith(
+                expect.objectContaining({ messageId: expect.stringMatching(/^pending-/) })
+            );
+        });
+
+        it('tolerates a recents store that rejects the media entry', async () => {
+            mocks.whatsappService.sendMediaMessage.mockResolvedValue({ success: true, messageId: 'M9', attempts: 1 });
+            mocks.recentsService.recordMessage.mockRejectedValue(new Error('disk full'));
+
+            await pi.tools.get('send_wa_media').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net', mediaPath: '/tmp/photo.jpg', type: 'image'
+            });
+            await flushAsync();
+
+            expect(mocks.recentsService.recordMessage).toHaveBeenCalled();
         });
 
         it('does NOT record a media send that failed', async () => {

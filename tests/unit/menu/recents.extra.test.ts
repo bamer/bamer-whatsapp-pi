@@ -36,6 +36,19 @@ describe('recents.menu — update list and history pagination', () => {
         (env.sessionManager.isAllowedUpdateTarget as any).mockResolvedValue(false);
     });
 
+    it('offers the update-list action when the DM is not listed', async () => {
+        // A synchronous false makes isInUpdateList falsy (the menu option then appears).
+        (env.sessionManager.isAllowedUpdateTarget as any).mockReturnValue(false);
+        let offered: string[] = [];
+        const ctx = makeCtx({
+            selects: [(_title, options) => { offered = options; return BACK_DETAIL(); }]
+        });
+
+        await manageRecentConversation(ctx as any, env, makeConv());
+
+        expect(offered).toContain(ADD_UPDATE());
+    });
+
     it('adds the sender to the update list when it is not there yet', async () => {
         const ctx = makeCtx({ selects: [ADD_UPDATE(), BACK_DETAIL()] });
 

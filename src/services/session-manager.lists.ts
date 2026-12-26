@@ -1,9 +1,9 @@
 import { readFile } from 'fs/promises';
-import { fileLog } from './storage-path.js';
 import { t } from '../i18n.js';
 import { SessionManagerCore, type Contact } from './session-manager.base.js';
+import { fileLog } from './storage-path.js';
 
-export class SessionManagerLists extends SessionManagerCore {
+export abstract class SessionManagerLists extends SessionManagerCore {
     protected static presentContact(contact: Contact): Contact {
         return {
             number: contact.number,

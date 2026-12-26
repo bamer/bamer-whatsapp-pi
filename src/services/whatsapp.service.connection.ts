@@ -6,12 +6,12 @@ import {
 import P from 'pino';
 import { t } from '../i18n.js';
 import { installBaileysConsoleFilter } from './baileys-console-filter.js';
+import { WhatsAppServiceBase } from './whatsapp.service.base.js';
 import type { WhatsAppSocketLike, WhatsAppStartOptions } from './whatsapp.service.types.js';
 import { fileLog } from './whatsapp.service.types.js';
 import { describeSocketHealth, isSocketUsable } from './whatsapp.socket-health.js';
-import { WhatsAppServiceBase } from './whatsapp.service.base.js';
 
-export class WhatsAppServiceConnection extends WhatsAppServiceBase {
+export abstract class WhatsAppServiceConnection extends WhatsAppServiceBase {
     protected static readonly INITIAL_RECONNECT_DELAY_MS = 5_000;
     protected static readonly MAX_RECONNECT_DELAY_MS = 120_000;
     /** How long a socket may stay 'connecting' before we declare it dead. */

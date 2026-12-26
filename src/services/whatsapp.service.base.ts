@@ -1,9 +1,10 @@
 import { IncomingMessage, SessionStatus } from '../models/whatsapp.types.js';
+import { WhatsAppPiLogger } from './bamer-whatsapp-pi.logger.js';
 import { ContactsService } from './contacts.service.js';
 import type { MessageSender } from './message.sender.js';
 import { SessionManager } from './session.manager.js';
 import { createStoragePaths } from './storage-path.js';
-import { WhatsAppPiLogger } from './bamer-whatsapp-pi.logger.js';
+import { DeliveryDedupe } from './whatsapp.delivery-dedupe.js';
 import type {
     BaileysGroupMetadata,
     MessagesUpsertEvent,
@@ -11,9 +12,8 @@ import type {
     WhatsAppStartOptions
 } from './whatsapp.service.types.js';
 import { fileLog } from './whatsapp.service.types.js';
-import { DeliveryDedupe } from './whatsapp.delivery-dedupe.js';
 
-export class WhatsAppServiceBase {
+export abstract class WhatsAppServiceBase {
     protected logger?: WhatsAppPiLogger;
     protected static readonly INITIAL_RECONNECT_DELAY_MS = 5_000;
     protected static readonly MAX_RECONNECT_DELAY_MS = 120_000;
@@ -208,22 +208,22 @@ export class WhatsAppServiceBase {
         return this.socket;
     }
 
-    // --- Cross-layer hooks: implemented by the subclasses, stubbed here so
-    // each layer can call "down" into the ones it does not extend. ---
+    // --- Cross-layer hooks: every one is implemented by a subclass in the
+    // chain (events/groups/incoming), so they are declared abstract here. ---
 
-    protected async registerSocketListeners(
-        _socket: WhatsAppSocketLike,
-        _options: WhatsAppStartOptions,
-        _saveCreds: () => Promise<void>
-    ): Promise<void> {}
+    protected abstract registerSocketListeners(
+        socket: WhatsAppSocketLike,
+        options: WhatsAppStartOptions,
+        saveCreds: () => Promise<void>
+    ): Promise<void>;
 
-    protected async refreshGroupSubjects(): Promise<void> {}
+    protected abstract refreshGroupSubjects(): Promise<void>;
 
-    protected applyGroupMetadata(_metadata: BaileysGroupMetadata): void {}
+    protected abstract applyGroupMetadata(metadata: BaileysGroupMetadata): void;
 
-    protected async handleGroupUpdates(_updates: Partial<BaileysGroupMetadata>[]): Promise<void> {}
+    protected abstract handleGroupUpdates(updates: Partial<BaileysGroupMetadata>[]): Promise<void>;
 
-    protected async refreshGroupMetadata(_jid: string): Promise<string | undefined> { return undefined; }
+    protected abstract refreshGroupMetadata(jid: string): Promise<string | undefined>;
 
-    public async handleIncomingMessages(_payload: MessagesUpsertEvent): Promise<void> {}
+    public abstract handleIncomingMessages(payload: MessagesUpsertEvent): Promise<void>;
 }

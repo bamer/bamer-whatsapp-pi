@@ -1,18 +1,16 @@
-import { fileLog } from './storage-path.js';
 import { mkdir, readFile, rename, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { t } from '../i18n.js';
 import { SessionStatus } from '../models/whatsapp.types.js';
+import { cleanupStaleConfigTempFiles, parseConfig, removeConfigTempFile } from './session-manager.config.js';
+import { mergeContacts, validateContacts } from './session-manager.validation.js';
 import {
     createStoragePaths,
-    ensureStorageDirectories as ensureStorageRoots,
-    getDefaultLegacyStorageRoot,
+    ensureStorageDirectories as ensureStorageRoots, fileLog, getDefaultLegacyStorageRoot,
     getDefaultStorageRoot,
     migrateLegacyStorage,
     type StoragePaths
 } from './storage-path.js';
-import { cleanupStaleConfigTempFiles, parseConfig, removeConfigTempFile } from './session-manager.config.js';
-import { mergeContacts, validateContacts } from './session-manager.validation.js';
 
 export interface Contact {
     number: string;
@@ -34,7 +32,7 @@ export interface WhatsAppContact {
     status?: string;
 }
 
-export class SessionManagerCore {
+export abstract class SessionManagerCore {
     protected readonly storagePaths: StoragePaths;
     protected authStateDir: string;
     protected readonly configPath: string;
@@ -344,6 +342,6 @@ export class SessionManagerCore {
     }
 
 
-    protected async syncAuthStateFromDisk(): Promise<void> { /* overridden by SessionManager */ }
-    protected async hasCredentialsFile(): Promise<boolean> { return false; }
+    protected abstract syncAuthStateFromDisk(): Promise<void>; // implemented by SessionManager
+    protected abstract hasCredentialsFile(): Promise<boolean>; // implemented by SessionManager
 }

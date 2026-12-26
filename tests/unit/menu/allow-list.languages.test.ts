@@ -81,6 +81,34 @@ describe('allow-list.menu — contact languages and send number', () => {
 		);
 	});
 
+	it('stores an empty language list when the prompt is skipped', async () => {
+		(env.sessionManager.getContactLanguages as any).mockReturnValue('');
+		const ctx = makeCtx({
+			selects: [CONTACT_OPTION, SET_LANGUAGES(), BACK_DETAIL(), BACK_LIST()],
+			inputs: [undefined]
+		});
+
+		await manageAllowList(ctx as any, env);
+
+		expect(env.sessionManager.setContactLanguages).toHaveBeenCalledWith('+33684136128', '');
+		expect(ctx.ui.notify).toHaveBeenCalledWith(
+			t('menu.allowed.contact.languagesCleared', { displayName: CONTACT_OPTION }),
+			'info'
+		);
+	});
+
+	it('rejects an empty send-number answer', async () => {
+		const ctx = makeCtx({
+			selects: [CONTACT_OPTION, t('menu.allowed.contact.addNumber'), BACK_DETAIL(), BACK_LIST()],
+			inputs: ['   ']
+		});
+
+		await manageAllowList(ctx as any, env);
+
+		expect(env.sessionManager.setContactSendNumber).not.toHaveBeenCalled();
+		expect(ctx.ui.notify).toHaveBeenCalledWith(t('menu.allowed.invalidNumber'), 'error');
+	});
+
 	it('removes the send number of a contact that has one', async () => {
 		const ctx = makeCtx({
 			selects: [

@@ -217,4 +217,70 @@ describe('showMessageReplyView', () => {
         expect(ctx.ui.notify).toHaveBeenCalledWith(expect.stringContaining('socket gone'), 'error');
         expect(recentsService.recordMessage).not.toHaveBeenCalled();
     });
+
+    it('truncates a long original message in the sent notification', async () => {
+        const longText = 'x'.repeat(130);
+        const ctx = createContext(['ok']);
+        const whatsappService = {
+            resolveOutboundRecipientJid: vi.fn((r: string) => r),
+            sendMenuMessage: vi.fn().mockResolvedValue({ success: true, messageId: 'M1' })
+        };
+        const recentsService = { recordMessage: vi.fn().mockResolvedValue(undefined) };
+
+        await showMessageReplyView(ctx as any, {
+            selectedMessage: {
+                messageId: 'MSG-LONG', senderNumber: '+5511999998888', text: longText,
+                direction: 'incoming', timestamp: 1234567890
+            },
+            whatsappService: whatsappService as any,
+            recentsService: recentsService as any
+        } as any);
+
+        expect(ctx.ui.notify).toHaveBeenCalledWith(
+            expect.stringContaining(`${'x'.repeat(117)}...`),
+            'info'
+        );
+    });
+
+    it('stamps a pending id when the send reports no message id', async () => {
+        const ctx = createContext(['ok']);
+        const whatsappService = {
+            resolveOutboundRecipientJid: vi.fn((r: string) => r),
+            sendMenuMessage: vi.fn().mockResolvedValue({ success: true })
+        };
+        const recentsService = { recordMessage: vi.fn().mockResolvedValue(undefined) };
+
+        await showMessageReplyView(ctx as any, {
+            selectedMessage: {
+                messageId: 'MSG-NOMID', senderNumber: '+5511999998888', text: 'hello',
+                direction: 'incoming', timestamp: 1234567890
+            },
+            whatsappService: whatsappService as any,
+            recentsService: recentsService as any
+        } as any);
+
+        expect(recentsService.recordMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ messageId: '1234567890' })
+        );
+    });
+
+    it('falls back to the unknown-error text when the failure carries none', async () => {
+        const ctx = createContext(['will fail']);
+        const whatsappService = {
+            resolveOutboundRecipientJid: vi.fn((r: string) => r),
+            sendMenuMessage: vi.fn().mockResolvedValue({ success: false })
+        };
+        const recentsService = { recordMessage: vi.fn().mockResolvedValue(undefined) };
+
+        await showMessageReplyView(ctx as any, {
+            selectedMessage: {
+                messageId: 'MSG-NOERR', senderNumber: '+5511999998888', text: 'hello',
+                direction: 'incoming', timestamp: 1234567890
+            },
+            whatsappService: whatsappService as any,
+            recentsService: recentsService as any
+        } as any);
+
+        expect(ctx.ui.notify).toHaveBeenCalledWith('Failed to send reply: Unknown error', 'error');
+    });
 });

@@ -70,4 +70,43 @@ describe('baileys console filter', () => {
 
         expect(errorSpy).toHaveBeenCalledWith('Failed to decrypt message with any known session...');
     });
+
+    it('stringifies an Error without a stack trace', () => {
+        const err = Object.assign(new Error('boom'), { stack: undefined });
+
+        expect(shouldSuppressBaileysConsoleMessage([err])).toBe(false);
+    });
+
+    it('stringifies circular arguments without throwing', () => {
+        const circular: any = {};
+        circular.self = circular;
+
+        expect(shouldSuppressBaileysConsoleMessage([circular])).toBe(false);
+    });
+
+    it('restores the console when nothing replaced the patched methods', () => {
+        const before = console.log;
+        const restore = installBaileysConsoleFilter(false);
+        const patched = console.log;
+
+        expect(patched).not.toBe(before);
+        restore();
+
+        // The replacement is gone: a bound original took its place.
+        expect(console.log).not.toBe(patched);
+        expect(typeof console.log).toBe('function');
+    });
+
+    it('leaves foreign console patches alone', () => {
+        const originalLog = console.log;
+        const restore = installBaileysConsoleFilter(false);
+        const foreign = vi.fn();
+        console.log = foreign as any;
+
+        restore();
+
+        // The filter must not clobber a method someone else replaced.
+        expect(console.log).toBe(foreign);
+        console.log = originalLog;
+    });
 });

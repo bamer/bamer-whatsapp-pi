@@ -32,6 +32,20 @@ describe('photo.helper', () => {
 		expect(f.writeFile).toHaveBeenCalledWith(path, expect.any(Buffer));
 	});
 
+	it('saves png and webp pictures with their own extension', async () => {
+		const png = await saveProfilePicture('a@s.whatsapp.net', {
+			base64: Buffer.from('img').toString('base64'),
+			mimeType: 'image/png'
+		});
+		const webp = await saveProfilePicture('b@s.whatsapp.net', {
+			base64: Buffer.from('img').toString('base64'),
+			mimeType: 'image/webp'
+		});
+
+		expect(png).toContain('photos/a_s.whatsapp.net.png');
+		expect(webp).toContain('photos/b_s.whatsapp.net.webp');
+	});
+
 	it('shows the real image in the transcript and reports the saved path', async () => {
 		const env = makeEnv();
 		(env.whatsappService.getContactsService() as any).fetchProfilePicture.mockResolvedValue({

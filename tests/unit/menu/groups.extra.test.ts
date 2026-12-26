@@ -51,6 +51,31 @@ describe('groups.menu — remaining branches', () => {
 		expect(env.openRootMenu).toHaveBeenCalledTimes(1);
 	});
 
+	it('uses the JID as the display name of a nameless group photo', async () => {
+		const anonGroup = { number: '120363409409770410@g.us' };
+		(env.sessionManager.getAllowedGroups as any).mockReturnValue([anonGroup]);
+		(env.sessionManager.getAllowedGroup as any).mockReturnValue(anonGroup);
+		const ctx = makeCtx({
+			selects: ['120363409409770410@g.us', t('menu.allowedGroups.group.photo'), BACK(), BACK()]
+		});
+
+		await manageAllowedGroups(ctx as any, env);
+
+		expect(env.whatsappService.getContactsService().fetchProfilePicture)
+			.toHaveBeenCalledWith('120363409409770410@g.us');
+	});
+
+	it('keeps the group when the removal confirmation is declined', async () => {
+		const ctx = makeCtx({
+			selects: [OPTION, t('menu.allowedGroups.group.removeGroup'), BACK(), BACK()],
+			confirms: [false]
+		});
+
+		await manageAllowedGroups(ctx as any, env);
+
+		expect(env.sessionManager.removeAllowedGroup).not.toHaveBeenCalled();
+	});
+
 	it('fetches the profile photo of the selected group', async () => {
 		const ctx = makeCtx({
 			selects: [OPTION, t('menu.allowedGroups.group.photo'), BACK(), BACK()]

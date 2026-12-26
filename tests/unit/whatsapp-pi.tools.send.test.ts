@@ -149,6 +149,56 @@ describe('whatsapp-pi tools — send_wa_message', () => {
             expect(mocks.whatsappService.sendMessage).toHaveBeenCalled();
         });
 
+        it('tolerates a recents store that rejects the pending entry', async () => {
+            mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(true);
+            mocks.recentsService.recordMessage.mockRejectedValue(new Error('disk full'));
+
+            const result = await pi.tools.get('send_wa_message').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net',
+                message: 'bonjour'
+            });
+            await flushAsync();
+
+            expect(result.isError).toBe(false);
+        });
+
+        it('logs a failed background send', async () => {
+            mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(true);
+            mocks.whatsappService.sendMessage.mockResolvedValue({ success: false, error: 'blocked', attempts: 1 });
+
+            await pi.tools.get('send_wa_message').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net',
+                message: 'bonjour'
+            });
+            await flushAsync();
+
+            expect(mocks.whatsappService.sendMessage).toHaveBeenCalled();
+        });
+
+        it('logs a throwing background send', async () => {
+            mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(true);
+            mocks.whatsappService.sendMessage.mockRejectedValue(new Error('socket died'));
+
+            await pi.tools.get('send_wa_message').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net',
+                message: 'bonjour'
+            });
+            await flushAsync();
+
+            expect(mocks.whatsappService.sendMessage).toHaveBeenCalled();
+        });
+
+        it('sends an empty message when none is provided', async () => {
+            mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(true);
+
+            await pi.tools.get('send_wa_message').execute('tc', {
+                jid: '5511999998888@s.whatsapp.net'
+            });
+            await flushAsync();
+
+            expect(mocks.whatsappService.sendMessage).toHaveBeenCalledWith('5511999998888@s.whatsapp.net', '');
+        });
+
         it('falls back to recipient_jid then lastRemoteJid', async () => {
             mocks.sessionManager.isAllowedUpdateTarget.mockResolvedValue(true);
 

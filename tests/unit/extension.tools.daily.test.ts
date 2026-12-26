@@ -157,6 +157,16 @@ describe('get_pinup_of_the_day tool', () => {
         expect(parseContent(result)).toEqual({ success: false, error: 'no images found on page' });
     });
 
+    it('reports a non-Error bridge failure', async () => {
+        stubFetch(async () => { throw 'bridge down'; });
+        const registry = createToolRegistry();
+        registerDailyTools(registry as any);
+
+        const result = await registry.tools.get('get_pinup_of_the_day').execute('tc', {});
+
+        expect(parseContent(result)).toEqual({ success: false, error: 'bridge down' });
+    });
+
     it('fails when the evaluate result is not a list', async () => {
         stubFetch(async () => bridgeResponse({ ok: true }));
         (globalThis.fetch as any)

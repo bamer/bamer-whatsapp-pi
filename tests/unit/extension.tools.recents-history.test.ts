@@ -73,6 +73,16 @@ describe('get_wa_conversation_history tool', () => {
 
         expect(parseContent(result)).toEqual({ success: false, error: 'disk on fire' });
     });
+
+    it('stringifies a non-Error history failure', async () => {
+        const tools = await loadTools({
+            getConversationHistory: vi.fn().mockRejectedValue('disk on fire')
+        });
+
+        const result = await tools.get('get_wa_conversation_history').execute('tc', { senderNumber: '111' });
+
+        expect(parseContent(result)).toEqual({ success: false, error: 'disk on fire' });
+    });
 });
 
 describe('check_wa_new_messages tool', () => {
@@ -107,12 +117,32 @@ describe('check_wa_new_messages tool', () => {
 
         expect(parseContent(result)).toEqual({ success: false, error: 'boom' });
     });
+
+    it('reports a store failure as an Error message', async () => {
+        const tools = await loadTools({
+            getRecentConversations: vi.fn().mockRejectedValue(new Error('boom'))
+        });
+
+        const result = await tools.get('check_wa_new_messages').execute('tc', {});
+
+        expect(parseContent(result)).toEqual({ success: false, error: 'boom' });
+    });
 });
 
 describe('list_wa_conversations tool', () => {
     it('reports a store failure', async () => {
         const tools = await loadTools({
             getRecentConversations: vi.fn().mockRejectedValue(new Error('nope'))
+        });
+
+        const result = await tools.get('list_wa_conversations').execute('tc', {});
+
+        expect(parseContent(result)).toEqual({ success: false, error: 'nope' });
+    });
+
+    it('stringifies a non-Error store failure', async () => {
+        const tools = await loadTools({
+            getRecentConversations: vi.fn().mockRejectedValue('nope')
         });
 
         const result = await tools.get('list_wa_conversations').execute('tc', {});
