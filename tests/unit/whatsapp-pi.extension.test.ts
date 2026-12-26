@@ -1,185 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetI18n } from '../../src/i18n.ts';
+import {
+    createMockContext,
+    createMockPi,
+    loadExtension,
+    mocks,
+} from './helpers/extension-mocks.ts';
 
-const mocks = vi.hoisted(() => {
-    const createSessionManager = () => ({
-        ensureInitialized: vi.fn().mockResolvedValue(undefined),
-        hasPersistedConfig: vi.fn().mockReturnValue(false),
-        isRegistered: vi.fn().mockResolvedValue(false),
-        setStatus: vi.fn().mockResolvedValue(undefined),
-        markStatusUnowned: vi.fn(),
-        addNumber: vi.fn().mockResolvedValue(undefined),
-        addAllowedGroup: vi.fn().mockResolvedValue(undefined),
-        getStatus: vi.fn().mockReturnValue('connected'),
-        getAllowList: vi.fn().mockReturnValue([{ number: '+5511999998888', name: 'Ana' }]),
-        getAllowedGroups: vi.fn().mockReturnValue([]),
-        getReplyGroups: vi.fn().mockReturnValue([]),
-        isReplyEnabledGroup: vi.fn().mockReturnValue(true),
-        setGroupJidForAuth: vi.fn(),
-        getAutoConnect: vi.fn().mockReturnValue(false),
-        getFooterMode: vi.fn().mockReturnValue("full"),
-        getAssistantName: vi.fn().mockReturnValue('Agent Pi'),
-        getAgentSignature: vi.fn().mockReturnValue('π'),
-        getLogMaxSizeMB: vi.fn().mockReturnValue(5),
-        getLogRetentionDays: vi.fn().mockReturnValue(7),
-        getUpdateList: vi.fn().mockReturnValue([]),
-        getContactLanguages: vi.fn().mockReturnValue(undefined),
-        getAllowedGroupLanguages: vi.fn().mockReturnValue(undefined),
-        isAllowedUpdateTarget: vi.fn().mockResolvedValue(true)
-    });
-
-    const createWhatsAppService = () => ({
-        setVerboseMode: vi.fn(),
-        setStatusCallback: vi.fn(),
-        setIncomingMessageRecorder: vi.fn(),
-        setMessageCallback: vi.fn(),
-        setGroupBinding: vi.fn(),
-        getBoundGroupJid: vi.fn().mockReturnValue(null),
-        getStatus: vi.fn().mockReturnValue('connected'),
-        isVerbose: vi.fn().mockReturnValue(false),
-        isRegistered: vi.fn(),
-        start: vi.fn().mockResolvedValue(undefined),
-        stop: vi.fn().mockResolvedValue(undefined),
-        detachRuntimeOnly: vi.fn(),
-        adoptDetachedSocket: vi.fn().mockReturnValue(false),
-        sendMessage: vi.fn().mockResolvedValue({ success: true, messageId: 'MSG123', attempts: 1 }),
-        resolveOutboundRecipientJid: vi.fn((recipient: string) => recipient),
-        getLastRemoteJid: vi.fn().mockReturnValue('5511999998888@s.whatsapp.net'),
-        getOperatorJid: vi.fn().mockReturnValue(''),
-        getSocket: vi.fn().mockReturnValue(null),
-        getGroupSubject: vi.fn().mockReturnValue(undefined),
-        wasSentByExtension: vi.fn().mockReturnValue(false),
-        getContactsService: vi.fn().mockReturnValue({ fetchContactsFromGroups: vi.fn(), reclassifyContacts: vi.fn() }),
-        sendMediaMessage: vi.fn().mockResolvedValue({ success: true, messageId: 'MEDIA1' }),
-        addGroupParticipants: vi.fn().mockResolvedValue({ success: true }),
-        removeGroupParticipants: vi.fn().mockResolvedValue({ success: true }),
-        markRead: vi.fn(),
-        sendPresence: vi.fn().mockResolvedValue(undefined)
-    });
-
-    const createRecentsService = () => ({
-        ensureInitialized: vi.fn().mockResolvedValue(undefined),
-        recordMessage: vi.fn().mockResolvedValue(undefined)
-    });
-
-    const createMenuHandler = () => ({
-        handleCommand: vi.fn().mockResolvedValue(undefined)
-    });
-
-    const createIncomingMediaService = () => ({
-        process: vi.fn().mockResolvedValue({ text: 'hello from whatsapp' })
-    });
-
-    return {
-        sessionManager: createSessionManager(),
-        whatsappService: createWhatsAppService(),
-        recentsService: createRecentsService(),
-        menuHandler: createMenuHandler(),
-        incomingMediaService: createIncomingMediaService(),
-        extractIncomingText: vi.fn().mockReturnValue({ kind: 'text', text: 'hello from whatsapp' }),
-        reset() {
-            this.sessionManager = createSessionManager();
-            this.whatsappService = createWhatsAppService();
-            this.recentsService = createRecentsService();
-            this.menuHandler = createMenuHandler();
-            this.incomingMediaService = createIncomingMediaService();
-            this.extractIncomingText = vi.fn().mockReturnValue({ kind: 'text', text: 'hello from whatsapp' });
-        }
-    };
-});
-
-vi.mock('../../src/services/session.manager.ts', () => ({
-    SessionManager: Object.assign(vi.fn(function () { return mocks.sessionManager; }), {
-        isGroupJid: (jid: string) => jid.endsWith('@g.us')
-    })
-}));
-
-vi.mock('../../src/services/whatsapp.service.ts', () => ({
-    WhatsAppService: vi.fn(function () { return mocks.whatsappService; })
-}));
-
-vi.mock('../../src/services/recents.service.ts', () => ({
-    RecentsService: vi.fn(function () { return mocks.recentsService; })
-}));
-
-vi.mock('../../src/services/audio.service.ts', () => ({
-    AudioService: vi.fn(function () { return {}; })
-}));
-
-vi.mock('../../src/ui/menu.handler.ts', () => ({
-    MenuHandler: vi.fn(function () { return mocks.menuHandler; })
-}));
-
-vi.mock('../../src/services/incoming-message.resolver.ts', () => ({
-    extractIncomingText: (...args: unknown[]) => mocks.extractIncomingText(...args)
-}));
-
-vi.mock('../../src/services/incoming-media.service.ts', () => ({
-    IncomingMediaService: vi.fn(function () { return mocks.incomingMediaService; })
-}));
-
-type PiHandler = (event: any, ctx: any) => Promise<void>;
-
-interface MockPi {
-    flags: Map<string, unknown>;
-    handlers: Map<string, PiHandler>;
-    commands: Map<string, any>;
-    tools: Map<string, any>;
-    registerFlag: ReturnType<typeof vi.fn>;
-    on: ReturnType<typeof vi.fn>;
-    registerCommand: ReturnType<typeof vi.fn>;
-    registerTool: ReturnType<typeof vi.fn>;
-    getFlag: ReturnType<typeof vi.fn>;
-    appendEntry: ReturnType<typeof vi.fn>;
-    exec: ReturnType<typeof vi.fn>;
-    sendUserMessage: ReturnType<typeof vi.fn>;
-    sendMessage: ReturnType<typeof vi.fn>;
-    registerMessageRenderer: ReturnType<typeof vi.fn>;
-    registerEntryRenderer: ReturnType<typeof vi.fn>;
-}
-
-const createMockPi = (): MockPi => {
-    const flags = new Map<string, unknown>();
-    const handlers = new Map<string, PiHandler>();
-    const commands = new Map<string, any>();
-    const tools = new Map<string, any>();
-
-    return {
-        flags,
-        handlers,
-        commands,
-        tools,
-        registerFlag: vi.fn((name: string, config: unknown) => flags.set(name, config)),
-        on: vi.fn((name: string, handler: PiHandler) => handlers.set(name, handler)),
-        registerCommand: vi.fn((name: string, command: unknown) => commands.set(name, command)),
-        registerTool: vi.fn((tool: { name: string }) => tools.set(tool.name, tool)),
-        getFlag: vi.fn().mockReturnValue(false),
-        appendEntry: vi.fn(),
-        exec: vi.fn().mockResolvedValue({ code: 0 }),
-        sendUserMessage: vi.fn(),
-        sendMessage: vi.fn(),
-        registerMessageRenderer: vi.fn(),
-        registerEntryRenderer: vi.fn()
-    };
-};
-
-const createMockContext = () => ({
-    ui: {
-        setStatus: vi.fn(),
-        notify: vi.fn()
-    },
-    sessionManager: {
-        getEntries: vi.fn().mockReturnValue([])
-    },
-    compact: vi.fn(),
-    abort: vi.fn()
-});
-
-const loadExtension = async () => {
-    vi.resetModules();
-    const module = await import('../../bamer-whatsapp-pi.ts');
-    return module.default;
-};
+vi.mock('../../src/services/session.manager.ts', async () => (await import('./helpers/extension-mocks.ts')).sessionManagerMockModule);
+vi.mock('../../src/services/whatsapp.service.ts', async () => (await import('./helpers/extension-mocks.ts')).whatsappServiceMockModule);
+vi.mock('../../src/services/recents.service.ts', async () => (await import('./helpers/extension-mocks.ts')).recentsServiceMockModule);
+vi.mock('../../src/services/audio.service.ts', async () => (await import('./helpers/extension-mocks.ts')).audioServiceMockModule);
+vi.mock('../../src/ui/menu.handler.ts', async () => (await import('./helpers/extension-mocks.ts')).menuHandlerMockModule);
+vi.mock('../../src/services/incoming-message.resolver.ts', async () => (await import('./helpers/extension-mocks.ts')).incomingMessageResolverMockModule);
+vi.mock('../../src/services/incoming-media.service.ts', async () => (await import('./helpers/extension-mocks.ts')).incomingMediaServiceMockModule);
 
 describe('whatsapp-pi extension', () => {
     beforeEach(() => {

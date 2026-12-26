@@ -16,5 +16,30 @@ function resolveLocalJsImports() {
 }
 
 export default defineConfig({
-    plugins: [resolveLocalJsImports()]
+    plugins: [resolveLocalJsImports()],
+    test: {
+        // Baileys ships as ESM; without inlining, Vitest loads it natively and
+        // vi.mock('baileys') never reaches the service modules.
+        server: {
+            deps: {
+                inline: ['baileys']
+            }
+        },
+        coverage: {
+            // Production code only: test files and their doubles are not
+            // part of the shipped coverage target.
+            include: ['src/**/*.ts', 'bamer-whatsapp-pi.ts'],
+            exclude: ['tests/**', '**/*.d.ts'],
+            // Project rule: keep the shipped code above 98% covered.
+            thresholds: {
+                lines: 98,
+                statements: 98,
+                // Branch/function coverage is tracked but not yet gated: the
+                // remaining gaps are defensive branches reached only by
+                // malformed payloads.
+                branches: 85,
+                functions: 90
+            }
+        }
+    }
 });

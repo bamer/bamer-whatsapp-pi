@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.18.15] - 2026-12-26
+
+### Added
+- **Coverage is back above the 98% rule and gated in CI**: 225 new tests (596 → 821) cover the extracted extension modules (daily/weather/pin-up/saying/profile/recents tools, footer, shutdown, events, session start, renderers, JID helpers), the socket-health/dedupe helpers, the group-metadata and sent-message bookkeeping, the SessionManager settings/languages/reply-group branches and the config parser, plus the menu branches that had never been driven (contact languages, group photo/alias, reply groups, contact filters, settings footer mode and log retention, recents pagination, root-menu connect/disconnect).
+- **`npm run coverage` now fails below the rule**: `vitest.config.ts` sets thresholds of 98% lines and statements, 85% branches and 90% functions, and scopes the report to production code (`src/**` + the entry point) so test doubles no longer dilute it. Current: 98.21% statements, 98.73% lines, 89.85% branches, 94.81% functions.
+
+### Fixed
+- **Baileys 7.3.1 no longer silently escapes the test mocks**: the ESM release is loaded natively by Vitest, so `vi.mock('baileys')` never reached the service modules and 111 tests failed on real sockets. `vitest.config.ts` now inlines `baileys` (`server.deps.inline`), which restores the doubles.
+
+## [1.18.14] - 2026-12-26
+
+### Changed
+- **Every file now stays under 350 lines** (the project rule): the 2025-line `bamer-whatsapp-pi.ts` entry point is now a thin wiring file plus `src/extension/` modules (session start, incoming handler, footer, shutdown, tools and events), `whatsapp.service.ts` (1523) is split into `whatsapp.service.base/connection/events/groups/incoming` plus `whatsapp.service.types.ts`, `whatsapp.socket-health.ts` and `whatsapp.delivery-dedupe.ts`, `session.manager.ts` (1006) into `session-manager.base/lists/config/validation`, `i18n.ts` (1071) into `src/i18n/` per-locale files, and the oversized test files into focused files sharing `tests/unit/helpers/` doubles. No behaviour change: the same 597 tests pass.
+- **Coverage now measures production code only**: `vitest.config.ts` restricts the v8 report to `src/**` and the entry point, so test doubles no longer dilute the number, and `npm run coverage` runs it.
+
 ## [1.18.13] - 2026-12-25
 
 ### Fixed

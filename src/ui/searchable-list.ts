@@ -1,12 +1,12 @@
+import type { Component, Focusable } from "@earendil-works/pi-tui";
 import {
 	Input,
+	Key,
+	matchesKey,
 	SelectList,
 	type SelectItem,
 	type SelectListTheme,
-	matchesKey,
-	Key,
 } from "@earendil-works/pi-tui";
-import type { Component, Focusable } from "@earendil-works/pi-tui";
 
 /** Build a SelectListTheme from a Pi Theme instance. */
 export function buildSelectListTheme(theme: any): SelectListTheme {

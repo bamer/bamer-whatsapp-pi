@@ -1,9 +1,9 @@
+import type { Component } from "@earendil-works/pi-tui";
 import {
 	SelectList,
 	type SelectItem,
 	type SelectListTheme,
 } from "@earendil-works/pi-tui";
-import type { Component } from "@earendil-works/pi-tui";
 
 /** Structural theme type (avoids cross-version pi-tui class identity issues). */
 interface SelectThemeLike {

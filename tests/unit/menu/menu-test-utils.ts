@@ -86,6 +86,7 @@ export function makeEnv(overrides: Record<string, any> = {}): MenuEnv {
 			setBrandVisibility: vi.fn().mockResolvedValue(undefined),
 			getAutoConnect: vi.fn().mockReturnValue(false),
 			getFooterMode: vi.fn().mockReturnValue("full"),
+			setFooterMode: vi.fn().mockResolvedValue(undefined),
 			setAutoConnect: vi.fn().mockResolvedValue(undefined),
 			getMarkIncomingAsRead: vi.fn().mockReturnValue(true),
 			setMarkIncomingAsRead: vi.fn().mockResolvedValue(undefined),

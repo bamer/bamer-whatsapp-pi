@@ -1,6 +1,6 @@
 {
   "name": "bamer-whatsapp-pi",
-  "version": "1.18.13",
+  "version": "1.18.15",
   "type": "module",
   "description": "WhatsApp integration extension for Pi",
   "main": "bamer-whatsapp-pi.ts",
@@ -29,12 +29,13 @@
   "scripts": {
     "lint": "eslint bamer-whatsapp-pi.ts \"src/**/*.ts\" \"tests/**/*.ts\"",
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
     "prepare": "pnpm install --ignore-scripts"
   },
   "dependencies": {
     "@llamaindex/liteparse": "^2.26.0",
-    "baileys": "^7.3.0",
+    "baileys": "^7.3.1",
     "pino": "^10.4.0",
     "qrcode-terminal": "^0.12.0"
   },
@@ -43,7 +44,7 @@
     "@sinclair/typebox": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.11.0",
+    "@earendil-works/pi-coding-agent": ">=1.12.0",
     "@earendil-works/pi-tui": "*",
     "@sinclair/typebox": "*",
     "@eslint/js": "^10.0.1",

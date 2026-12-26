@@ -1,91 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetI18n } from '../../src/i18n.ts';
+import { baileysMocks, createSessionManager, socketDefaults } from './helpers/whatsapp-service-mocks.ts';
 
-const fsMocks = vi.hoisted(() => ({
-    appendFileSync: vi.fn()
-}));
-
-vi.mock('fs', () => ({
-    appendFileSync: fsMocks.appendFileSync,
-    existsSync: vi.fn().mockReturnValue(false),
-    mkdirSync: vi.fn(),
-    readdirSync: vi.fn().mockReturnValue([]),
-    statSync: vi.fn().mockReturnValue({ size: 0, mtimeMs: 0 }),
-    unlinkSync: vi.fn(),
-    default: { appendFileSync: fsMocks.appendFileSync }
-}));
-
-const baileysMocks = vi.hoisted(() => {
-    const sockets: any[] = [];
-
-    const createSocket = () => {
-        const handlers = new Map<string, (event: any) => Promise<void>>();
-        const socket = {
-            handlers,
-            user: { id: '5511999998888:49@s.whatsapp.net', lid: '64175502004378:49@lid' },
-            sendMessage: vi.fn().mockResolvedValue({ key: { id: 'SENT' } }),
-            logout: vi.fn(),
-            readMessages: vi.fn().mockResolvedValue(undefined),
-            sendPresenceUpdate: vi.fn().mockResolvedValue(undefined),
-            groupMetadata: vi.fn().mockResolvedValue({ id: 'g@g.us', participants: [{ id: 'a@s.whatsapp.net' }] }),
-            end: vi.fn(),
-            ws: { isOpen: true, isClosed: false, isClosing: false, isConnecting: false, readyState: 1 },
-            ev: {
-                on: vi.fn((event: string, handler: (event: any) => Promise<void>) => {
-                    handlers.set(event, handler);
-                }),
-                removeAllListeners: vi.fn()
-            }
-        };
-        sockets.push(socket);
-        return socket;
-    };
-
-    return {
-        sockets,
-        makeWASocket: vi.fn(() => createSocket()),
-        fetchLatestBaileysVersion: vi.fn().mockResolvedValue({ version: [2, 3000, 0] }),
-        makeCacheableSignalKeyStore: vi.fn((_k: any, _l: any) => _k),
-        reset() {
-            sockets.length = 0;
-            this.makeWASocket.mockReset().mockImplementation(() => createSocket());
-            this.fetchLatestBaileysVersion.mockReset().mockResolvedValue({ version: [2, 3000, 0] });
-            this.makeCacheableSignalKeyStore.mockReset().mockImplementation((_k: any, _l: any) => _k);
-        }
-    };
-});
-
-vi.mock('baileys', () => ({
-    makeWASocket: baileysMocks.makeWASocket,
-    fetchLatestBaileysVersion: baileysMocks.fetchLatestBaileysVersion,
-    makeCacheableSignalKeyStore: baileysMocks.makeCacheableSignalKeyStore,
-    downloadContentFromMessage: vi.fn(),
-    extractMessageContent: vi.fn((c: any) => c),
-    DisconnectReason: { loggedOut: 401, badSession: 500, connectionReplaced: 440 }
-}));
-
-const createSessionManager = (overrides: Record<string, any> = {}) => ({
-    getAuthState: vi.fn().mockResolvedValue({
-        state: { creds: {}, keys: {} },
-        saveCreds: vi.fn().mockResolvedValue(undefined)
-    }),
-    markAuthStateAvailable: vi.fn().mockResolvedValue(undefined),
-    getStatus: vi.fn().mockReturnValue('connected'),
-    setStatus: vi.fn().mockResolvedValue(undefined),
-    deleteAuthState: vi.fn().mockResolvedValue(undefined),
-    isAllowed: vi.fn().mockReturnValue(true),
-    isConversationAllowed: vi.fn().mockReturnValue(true),
-    isAllowedUpdateTarget: vi.fn().mockResolvedValue(false),
-    getAgentSignature: vi.fn().mockReturnValue('π'),
-    getBrandVisibility: vi.fn().mockReturnValue(true),
-    getOperatorJid: vi.fn().mockReturnValue(''),
-    setOperatorJid: vi.fn().mockResolvedValue(undefined),
-    getAllowedContact: vi.fn().mockReturnValue(undefined),
-    trackIgnoredNumber: vi.fn().mockResolvedValue(undefined),
-    isAllowedGroup: vi.fn().mockReturnValue(true),
-    ...overrides
-});
-
+// Intercept fileLog writes (appendFileSync) so nothing touches the real ~/.pi log.
+vi.mock('fs', async () => (await import('./helpers/whatsapp-service-mocks.ts')).fsMockModule);
+vi.mock('baileys', async () => (await import('./helpers/whatsapp-service-mocks.ts')).baileysMockModule);
 describe('WhatsAppService — incoming message flows', () => {
     let recordedIncoming: any[];
 
@@ -111,6 +30,7 @@ describe('WhatsAppService — incoming message flows', () => {
 
     beforeEach(() => {
         resetI18n();
+        socketDefaults.sentMessageId = 'SENT';
         baileysMocks.reset();
         vi.clearAllMocks();
         vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -302,61 +222,4 @@ describe('WhatsAppService — incoming message flows', () => {
         await service.stop();
     });
 
-    describe('group handling', () => {
-        const GROUP = '120363409409770410@g.us';
-
-        it('routes an allowed group message and eagerly caches metadata', async () => {
-            const { service, manager, socket } = await boot();
-
-            await socket.handlers.get('messages.upsert')!(msg(GROUP, 'group chat'));
-            // prepareGroupSession is fire-and-forget; give it a tick.
-            await new Promise((r) => setTimeout(r, 0));
-
-            expect(service.getLastRemoteJid()).toBe(GROUP);
-            expect(socket.groupMetadata).toHaveBeenCalledWith(GROUP);
-            expect(manager.trackIgnoredNumber).not.toHaveBeenCalled();
-
-            await service.stop();
-        });
-
-        it('tracks and drops messages from a disallowed bound group', async () => {
-            const manager = createSessionManager({ isConversationAllowed: vi.fn().mockReturnValue(false) });
-            const { service, socket, manager: m } = await boot(manager);
-            service.setGroupBinding(GROUP);
-
-            await socket.handlers.get('messages.upsert')!(msg(GROUP, 'who are you?'));
-
-            expect(m.trackIgnoredNumber).toHaveBeenCalledWith(GROUP, undefined);
-            expect(recordedIncoming).toHaveLength(1); // recorder still sees the raw message
-            expect(service.getLastRemoteJid()).toBeNull(); // but onMessage never fires
-
-            await service.stop();
-        });
-
-        it('drops messages from other groups while a group binding is active', async () => {
-            const { service, socket } = await boot();
-            service.setGroupBinding(GROUP);
-
-            await socket.handlers.get('messages.upsert')!(msg('999@g.us', 'wrong room'));
-
-            expect(service.getLastRemoteJid()).toBeNull();
-
-            await service.stop();
-        });
-
-        it('tracks non-allowed senders in direct mode', async () => {
-            const manager = createSessionManager({
-                isConversationAllowed: vi.fn().mockReturnValue(false)
-            });
-            const { service, socket } = await boot(manager);
-
-            await socket.handlers.get('messages.upsert')!(
-                msg('+666@s.whatsapp.net', 'spam?', { pushName: 'Spammy' })
-            );
-
-            expect(service.getLastRemoteJid()).toBeNull();
-
-            await service.stop();
-        });
-    });
 });

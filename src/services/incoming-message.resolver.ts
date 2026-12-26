@@ -1,9 +1,6 @@
 import { t } from '../i18n.js';
-import { extractMessageContent } from 'baileys';
 import {
-    contentWrapperKeys,
     formatProtocolMessage,
-    formatLocationText,
     getContentKeys,
     getTypeName,
     getWrapperCaption,

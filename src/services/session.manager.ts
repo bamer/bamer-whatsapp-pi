@@ -1,12 +1,12 @@
 import { useMultiFileAuthState } from 'baileys';
 import { mkdir, readFile, rm } from 'fs/promises';
 import { join } from 'path';
-import { fileLog } from './storage-path.js';
 import { t } from '../i18n.js';
 import { SessionStatus } from '../models/whatsapp.types.js';
 import { type Contact } from './session-manager.base.js';
-export type { Contact, WhatsAppContact } from './session-manager.base.js';
 import { SessionManagerLists } from './session-manager.lists.js';
+import { fileLog } from './storage-path.js';
+export type { Contact, WhatsAppContact } from './session-manager.base.js';
 
 export class SessionManager extends SessionManagerLists {
     // --- Update list methods ---

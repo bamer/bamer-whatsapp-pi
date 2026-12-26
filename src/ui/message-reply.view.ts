@@ -1,8 +1,8 @@
-import type { ReplyDraft, ReplySendResult, SelectedMessageContext } from '../models/whatsapp.types.js';
 import { truncateToWidth } from '@earendil-works/pi-tui';
-import type { WhatsAppService } from '../services/whatsapp.service.js';
-import type { RecentsService } from '../services/recents.service.js';
 import { t } from '../i18n.js';
+import type { ReplyDraft, ReplySendResult, SelectedMessageContext } from '../models/whatsapp.types.js';
+import type { RecentsService } from '../services/recents.service.js';
+import type { WhatsAppService } from '../services/whatsapp.service.js';
 
 export interface MessageReplyViewProps {
     selectedMessage: SelectedMessageContext;
